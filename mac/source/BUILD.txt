@@ -1,0 +1,4 @@
+Build Mac:
+xcrun swiftc -O -target arm64-apple-macos14 -module-cache-path work/module-cache work/utility-source/{Utility,Splitter,RawConverter,Enhance,Compressor,StudioStyle,AppFeatures,PDFTools,ImageTools,ToolHub}.swift -o work/IlyTools
+Bundle AIEngine/realesrgan-ncnn-vulkan and AIEngine/models/realesrgan-x4plus.{bin,param}, licenses and notices in Contents/Resources.
+Sign runner first, then app.
