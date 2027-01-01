@@ -1,7 +1,7 @@
 //! Recipes: what happens to a picture, step by step, and how the result is written. Every image tool is a small one.
 
 use crate::files::*;
-use crate::images::*;
+use crate::images::{self, *};
 use image::{DynamicImage, GenericImageView, Rgba, RgbaImage, imageops, imageops::FilterType};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -141,7 +141,7 @@ fn step(img: DynamicImage, s: &Step, k: f32) -> Res<DynamicImage> {
             let k = k.min(1.0);
             let (w, h) = (((s.w as f32 * k) as u32).max(1), ((s.h as f32 * k) as u32).max(1));
             if *fit == Fit::Fill {
-                return Ok(img.resize_to_fill(w, h, FilterType::Lanczos3));
+                return Ok(images::fill(&img, w, h));
             }
             let mut back = if *fit == Fit::White {
                 RgbaImage::from_pixel(w, h, Rgba([255; 4]))
@@ -152,7 +152,7 @@ fn step(img: DynamicImage, s: &Step, k: f32) -> Res<DynamicImage> {
                 b.pixels_mut().for_each(|p| *p = Rgba([(p[0] as f32 * 0.8) as u8, (p[1] as f32 * 0.8) as u8, (p[2] as f32 * 0.8) as u8, 255]));
                 b
             };
-            let top = img.resize(w, h, FilterType::Lanczos3).to_rgba8();
+            let top = images::fit(&img, w, h).to_rgba8();
             imageops::overlay(&mut back, &top, ((w - top.width()) / 2) as i64, ((h - top.height()) / 2) as i64);
             DynamicImage::ImageRgba8(back)
         }
@@ -186,13 +186,13 @@ fn mark(img: DynamicImage, m: &Mark) -> Res<DynamicImage> {
         Some(p) => {
             let l = decode_at(p, wide.max(64)).map_err(|e| format!("The logo cannot be used. {e}"))?;
             // a tall logo is held by the height, so it always fits
-            l.resize(wide, ((h as f32 * m.size.clamp(0.02, 1.0)) as u32).max(1), FilterType::Lanczos3).to_rgba8()
+            images::fit(&l, wide, ((h as f32 * m.size.clamp(0.02, 1.0)) as u32).max(1)).to_rgba8()
         }
         None if m.text.trim().is_empty() => return Err("Type the words for the watermark.".into()),
         None => words(&m.text, wide, m.dark)?,
     };
     if s.height() > h {
-        s = DynamicImage::ImageRgba8(s).resize(w, h, FilterType::Lanczos3).to_rgba8();
+        s = images::fit(&DynamicImage::ImageRgba8(s), w, h).to_rgba8();
     }
     s.pixels_mut().for_each(|p| p[3] = (p[3] as f32 * m.strength.clamp(0.0, 1.0)) as u8);
     let alpha = img.color().has_alpha();
@@ -237,7 +237,7 @@ pub fn within(img: &DynamicImage, f: Format, quality: u8, most: u64) -> Res<(Vec
     }
     let mut k = 0.85f32;
     while k > 0.05 {
-        let small = img.resize(((img.width() as f32 * k) as u32).max(1), ((img.height() as f32 * k) as u32).max(1), FilterType::Lanczos3);
+        let small = images::fit(img, ((img.width() as f32 * k) as u32).max(1), ((img.height() as f32 * k) as u32).max(1));
         let r = encode(&small, f, quality.min(70))?;
         if r.0.len() as u64 <= most {
             return Ok(r);

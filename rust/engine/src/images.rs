@@ -207,7 +207,33 @@ pub fn cut(w: u32, h: u32, aspect: f32, at: f32) -> (u32, u32, u32, u32) {
 }
 
 pub fn shrink(img: DynamicImage, edge: u32) -> DynamicImage {
-    if edge > 0 && img.width().max(img.height()) > edge { img.resize(edge, edge, FilterType::Lanczos3) } else { img }
+    if edge > 0 && img.width().max(img.height()) > edge { fit(&img, edge, edge) } else { img }
+}
+/// As large as fits into `w` × `h`.
+pub(crate) fn fit(img: &DynamicImage, w: u32, h: u32) -> DynamicImage {
+    clean(img, |i| i.resize(w, h, FilterType::Lanczos3))
+}
+/// Fills `w` × `h`; what is too much is cut off around the middle.
+pub(crate) fn fill(img: &DynamicImage, w: u32, h: u32) -> DynamicImage {
+    clean(img, |i| i.resize_to_fill(w, h, FilterType::Lanczos3))
+}
+/// Colours count as much as they are visible. Without that, what lies hidden in the clear parts comes out as a dark edge.
+fn clean(img: &DynamicImage, f: impl Fn(&DynamicImage) -> DynamicImage) -> DynamicImage {
+    if !see_through(img) {
+        return f(img);
+    }
+    let mut p = img.to_rgba16();
+    for v in p.pixels_mut() {
+        let a = v[3] as u32;
+        (0..3).for_each(|c| v[c] = ((v[c] as u32 * a + 32767) / 65535) as u16);
+    }
+    let mut p = f(&DynamicImage::ImageRgba16(p)).into_rgba16();
+    for v in p.pixels_mut().filter(|v| v[3] > 0) {
+        let a = v[3] as u32;
+        (0..3).for_each(|c| v[c] = ((v[c] as u32 * 65535 + a / 2) / a).min(65535) as u16);
+    }
+    let out = DynamicImage::ImageRgba16(p);
+    if img.color().bytes_per_pixel() >= 6 { out } else { DynamicImage::ImageRgba8(out.into_rgba8()) }
 }
 
 fn see_through(img: &DynamicImage) -> bool {
@@ -288,7 +314,7 @@ pub fn icns(img: &DynamicImage) -> Res<Vec<u8>> {
     let mut body = vec![];
     for (code, n) in [(b"icp4", 16), (b"ic11", 32), (b"icp5", 32), (b"ic12", 64), (b"ic07", 128), (b"ic13", 256), (b"ic08", 256), (b"ic14", 512), (b"ic09", 512), (b"ic10", 1024)] {
         let mut png = Cursor::new(vec![]);
-        square.resize_exact(n, n, FilterType::Lanczos3).write_to(&mut png, ImageFormat::Png).map_err(|e| e.to_string())?;
+        fit(&square, n, n).to_rgba8().write_to(&mut png, ImageFormat::Png).map_err(|e| e.to_string())?;
         let png = png.into_inner();
         body.extend(code);
         body.extend((png.len() as u32 + 8).to_be_bytes());
@@ -348,6 +374,14 @@ mod tests {
 
     fn photo(w: u32, h: u32) -> DynamicImage {
         DynamicImage::ImageRgba8(RgbaImage::from_fn(w, h, |x, y| Rgba([(x * 7) as u8, (y * 5) as u8, 90, 255])))
+    }
+
+    /// What lies hidden in the clear parts must not come out as a dark edge.
+    #[test]
+    fn clear_edges_stay_clean() {
+        let img = DynamicImage::ImageRgba8(RgbaImage::from_fn(90, 90, |x, _| if x < 47 { image::Rgba([255, 255, 255, 255]) } else { image::Rgba([0, 0, 0, 0]) }));
+        let small = shrink(img, 30).to_rgba8();
+        assert!(small.pixels().filter(|p| p[3] > 20).all(|p| p[0] > 250), "{:?}", small.get_pixel(15, 5));
     }
 
     #[test]

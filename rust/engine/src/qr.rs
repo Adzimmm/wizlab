@@ -1,7 +1,7 @@
 //! QR codes for a link, a WiFi network or a WhatsApp chat, with a logo in the middle. Made here; nothing is sent anywhere.
 
 use crate::files::Res;
-use crate::images::{decode_at, shrink};
+use crate::images::{decode_at, fit, shrink};
 use image::{DynamicImage, Rgba, RgbaImage, imageops};
 use qrcode::{Color, EcLevel, QrCode};
 use serde::{Deserialize, Serialize};
@@ -105,7 +105,7 @@ pub fn draw(q: &Qr, side: u32) -> Res<DynamicImage> {
     if let Some(p) = &q.logo {
         let w = (n as f32 * px as f32 * LOGO) as u32;
         let l = decode_at(p, w.max(64)).map_err(|e| format!("The logo cannot be used. {e}"))?;
-        let l = if l.width().max(l.height()) > w { shrink(l, w) } else { l.resize(w, w, imageops::FilterType::CatmullRom) }.to_rgba8();
+        let l = fit(&l, w, w).to_rgba8();
         // a white plate with round corners keeps the squares away from the logo
         let plate = w as f32 / 2.0 + px as f32;
         let (mid, r) = (all as f32 / 2.0, plate * 0.35);

@@ -145,8 +145,8 @@ impl App {
         if matches!(self.view, View::Tool(_)) {
             ui.button(rect(x - 8.0, 14.0, 36.0, 36.0), Icon::Left, 18.0, Act::Do(Op::Home), false, 1.0, "All tools");
             (x, max) = (x + 32.0, max - 32.0);
-        } else if let Some(l) = self.logo {
-            ui.d.photo(l.id, rect(x - 4.0, 11.0, 42.0, 42.0), [0.0, 0.0, 1.0, 1.0], 0.0, 1.0);
+        } else if self.logo.is_some() {
+            self.draw_logo(ui, rect(x - 4.0, 11.0, 42.0, 42.0));
             (x, max) = (x + 44.0, max - 44.0);
         }
         ui.d.fit(&one, x, 24.2, max, 17.0, 700, th.ink, 1.0);
@@ -425,6 +425,15 @@ impl App {
         ui.d.text_at(tip, x + w / 2.0, y + 14.0, 12.0, 500, th.ink, 1.0, 0.5);
     }
 
+    /// The flask is white, so on a light background it stands on the dark plate of its icon.
+    fn draw_logo(&self, ui: &mut Ui, r: Rect) {
+        let Some(l) = self.logo else { return };
+        let light = 1.0 - ui.th.dark;
+        ui.d.fill(r, [0.11, 0.11, 0.118], light, r.w * 0.23);
+        let m = r.w * 0.1 * light;
+        ui.d.photo(l.id, rect(r.x + m, r.y + m, r.w - 2.0 * m, r.h - 2.0 * m), [0.0, 0.0, 1.0, 1.0], 0.0, 1.0);
+    }
+
     /* ───────── all tools ───────── */
 
     fn draw_home(&mut self, ui: &mut Ui) {
@@ -445,13 +454,14 @@ impl App {
             ui.d.fill(rect(0.0, y, self.w, h), hue, mix(0.07, 0.09, th.dark), 0.0);
             // every lane is cut somewhere else, like clips in a song
             let seed = (i as u32).wrapping_mul(2_654_435_761) >> 8;
-            let cut = (g.x + g.w * (0.62 + (seed % 100) as f32 / 100.0 * 0.22)).max(g.x + 330.0);
+            let words = ui.d.text.width(about, 12.0, 500);
+            let cut = (g.x + g.w * (0.62 + (seed % 100) as f32 / 100.0 * 0.22)).max(g.x + 58.0 + words + 18.0);
             let gap = if i % 3 == 1 { g.w * 0.07 } else { 0.0 };
             let c = blend(hue, WHITE, 0.16 * hv);
             let ink = deep(hue);
             ui.d.b(-30.0, y, cut + 30.0, h, c, 1.0, 9.0);
             ui.d.b(cut + 2.0 + gap, y, self.w + 40.0 - cut - gap, h, c, 1.0, 9.0);
-            let from = g.x + 62.0 + ui.d.text.width(about, 12.0, 500).max(200.0) + 26.0;
+            let from = g.x + 62.0 + words.max(200.0) + 26.0;
             self.notes(ui, *t, from, y, h, cut + 2.0 + gap, cut - 8.0, ink);
             let (cx, cy) = (g.x + 28.0, y + h / 2.0);
             ui.d.dot(cx, cy, 36.0 * mix(1.0, k, 0.6) * (1.0 + 0.05 * hv), ink, 0.94);
@@ -1024,9 +1034,7 @@ impl App {
         self.note(ui, &mut p, "Sites change often. When downloads stop working, this usually helps.");
         card(&mut p);
 
-        if let Some(l) = self.logo {
-            ui.d.photo(l.id, rect(p.x - 6.0, p.y - 4.0, 72.0, 72.0), [0.0, 0.0, 1.0, 1.0], 0.0, 1.0);
-        }
+        self.draw_logo(ui, rect(p.x - 6.0, p.y - 4.0, 72.0, 72.0));
         ui.d.text("WizLab", p.x + 76.0, p.y + 20.0, 18.0, 700, th.ink, 1.0);
         ui.d.text(&format!("Version {}, made by Adzim", env!("CARGO_PKG_VERSION")), p.x + 76.0, p.y + 42.0, 13.0, 400, th.ink, INK2);
         p.gap(68.0);
