@@ -96,7 +96,8 @@ pub struct Picture<'a> {
 }
 
 pub const ATLAS: u32 = 2048;
-const FORMAT: TextureFormat = TextureFormat::Bgra8Unorm;
+/// The order in which screens of this system take their colours.
+const FORMAT: TextureFormat = if cfg!(target_os = "android") { TextureFormat::Rgba8Unorm } else { TextureFormat::Bgra8Unorm };
 
 struct Target {
     #[allow(dead_code)]
@@ -161,15 +162,15 @@ fn ubuf(device: &Device, layout: &BindGroupLayout, bytes: u64, each: u64) -> (Bu
 impl Gpu {
     /// `window` draws on screen; without one the picture can only be read back.
     pub async fn new(window: Option<Arc<Window>>, w: u32, h: u32) -> Result<Gpu, String> {
-        let ways: &[Backends] = if cfg!(target_os = "macos") { &[Backends::METAL] } else if cfg!(windows) { &[Backends::DX12, Backends::VULKAN] } else { &[Backends::VULKAN] };
-        let mut first = None;
+        let ways: &[Backends] = if cfg!(target_os = "macos") { &[Backends::METAL] } else if cfg!(windows) { &[Backends::DX12, Backends::VULKAN] } else if cfg!(target_os = "android") { &[Backends::VULKAN, Backends::GL] } else { &[Backends::VULKAN] };
+        let mut all = vec![];
         for &way in ways {
             match Gpu::through(way, window.clone(), w, h).await {
                 Ok(g) => return Ok(g),
-                Err(e) => _ = first.get_or_insert(e),
+                Err(e) => all.push(e),
             }
         }
-        Err(first.unwrap_or_default())
+        Err(all.join("; "))
     }
 
     async fn through(way: Backends, window: Option<Arc<Window>>, w: u32, h: u32) -> Result<Gpu, String> {
@@ -186,7 +187,9 @@ impl Gpu {
             .request_adapter(&RequestAdapterOptions { power_preference: PowerPreference::HighPerformance, compatible_surface: surface.as_ref(), ..Default::default() })
             .await
             .map_err(|e| format!("no graphics chip WizLab can use: {e}"))?;
-        let limits = Limits::downlevel_defaults().using_resolution(adapter.limits());
+        // older phones only have OpenGL ES 3.0, which cannot do everything that is asked of the others; WizLab does not need it
+        let least = if way == Backends::GL { Limits::downlevel_webgl2_defaults() } else { Limits::downlevel_defaults() };
+        let limits = least.using_resolution(adapter.limits());
         let (device, queue) = adapter
             .request_device(&DeviceDescriptor { label: Some("wizlab"), required_limits: limits, memory_hints: MemoryHints::MemoryUsage, ..Default::default() })
             .await

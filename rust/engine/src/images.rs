@@ -175,6 +175,8 @@ pub(crate) fn fonts() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
     ALL.get_or_init(|| {
         let mut d = resvg::usvg::fontdb::Database::new();
         d.load_system_fonts();
+        #[cfg(target_os = "android")]
+        d.load_fonts_dir("/system/fonts");
         d.load_font_data(include_bytes!("../assets/Inter-Bold.ttf").to_vec());
         d.into()
     })

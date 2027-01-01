@@ -46,9 +46,10 @@ impl Default for Settings {
         let home = dirs::home_dir().unwrap_or_default();
         Settings {
             size: None,
-            look: Look::System,
+            look: Look::Light,
             accent: 0,
-            folder: dirs::download_dir().unwrap_or_else(|| home.join("Downloads")),
+            // on a phone, where that is comes from the system
+            folder: std::env::var_os("WIZLAB_OUT").map(PathBuf::from).or_else(dirs::download_dir).unwrap_or_else(|| home.join("Downloads")),
             suffix: "_wizeditted".into(),
             stars: vec![],
             tools: BTreeMap::new(),

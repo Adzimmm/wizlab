@@ -1,9 +1,11 @@
 [workspace]
-members = ["engine", "app"]
+members = ["engine", "app", "android"]
+# the Android library is only built for a phone, by pack/make_android.sh
+default-members = ["engine", "app"]
 resolver = "3"
 
 [workspace.package]
-version = "0.6.1"
+version = "0.7.0"
 edition = "2024"
 publish = false
 

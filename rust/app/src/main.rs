@@ -1,6 +1,9 @@
 //! WizLab: image, video, download and QR tools with controls of glass. This file is the window; everything in it is drawn and decided elsewhere.
+#![cfg_attr(target_os = "android", allow(dead_code))] // windows are moved and resized elsewhere
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+#[cfg(target_os = "android")]
+mod android;
 mod app;
 mod colors;
 #[cfg(feature = "drive")]
@@ -27,11 +30,10 @@ use store::Settings;
 use ui::Cursor;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
-use winit::event::{ElementState, Ime, TouchPhase, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 use winit::window::{CursorIcon, Fullscreen, Theme, Window, WindowId};
-use wizlab_engine::DynamicImage;
 
 const MAC: bool = cfg!(target_os = "macos");
 
@@ -46,6 +48,9 @@ pub enum Event {
     Given,
     #[allow(dead_code)] // dialogs are only on the Mac and on Windows
     Files(Ask, Vec<PathBuf>),
+    /// the phone said something: a word, and its text
+    #[cfg(target_os = "android")]
+    Said(String, String),
 }
 
 struct Shell {
@@ -93,7 +98,7 @@ struct Live {
 impl Live {
     fn new(el: &ActiveEventLoop, line: &EventLoopProxy<Event>, native: &Native, given: Vec<PathBuf>) -> Result<Live, String> {
         // what WizLab keeps up to date itself comes before what others installed
-        if MAC && let Ok(mut t) = wizlab_engine::proc::own_tools().write() {
+        if (MAC || cfg!(target_os = "android")) && let Ok(mut t) = wizlab_engine::proc::own_tools().write() {
             t.insert(0, store::helpers());
         }
         let set = Settings::load();
@@ -118,7 +123,7 @@ impl Live {
         }));
         (app.w, app.h) = (s.width as f32 / dpr, s.height as f32 / dpr);
         app.lights = native.lights(&window);
-        app.sys_dark = window.theme() == Some(Theme::Dark);
+        app.sys_dark = platform::dark(&window);
         app.apply_look(true);
         (app.u().calm, app.sys_solid) = platform::ease();
         app.greet();
@@ -251,7 +256,7 @@ impl Live {
             self.look = Some(look);
             self.window.set_theme(look);
             // a window with a look of its own is not told when the system changes
-            let dark = self.window.theme() == Some(Theme::Dark);
+            let dark = platform::dark(&self.window);
             if look.is_none() && dark != self.app.sys_dark {
                 self.app.sys_dark = dark;
                 self.app.apply_look(false);
@@ -295,6 +300,14 @@ impl Live {
                 self.asking = false;
                 self.app.picked(ask, files);
             }
+            #[cfg(target_os = "android")]
+            Event::Said(what, text) => {
+                if platform::heard(&mut self.app, &what, &text, self.dpr) {
+                    self.app.sys_dark = platform::dark(&self.window);
+                    self.app.apply_look(false);
+                    self.bg = [-1.0; 3];
+                }
+            }
         }
         self.window.request_redraw();
         if self.hidden && self.due.is_none() {
@@ -319,23 +332,26 @@ impl Live {
                         self.done = true;
                         el.exit();
                     }
-                    Want::Typing(on) => self.window.set_ime_allowed(on),
-                    Want::CopyText(s) => {
-                        let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(s));
+                    Want::Typing(on) => {
+                        #[cfg(target_os = "android")]
+                        platform::typing(on);
+                        #[cfg(not(target_os = "android"))]
+                        self.window.set_ime_allowed(on);
                     }
-                    Want::CopyImage(w, h, px) => {
-                        let _ = arboard::Clipboard::new().and_then(|mut c| c.set_image(arboard::ImageData { width: w as usize, height: h as usize, bytes: px.into() }));
-                    }
+                    #[cfg(target_os = "android")]
+                    Want::Saved(files) => platform::saved(&files),
+                    #[cfg(target_os = "android")]
+                    Want::Leave => platform::leave(),
+                    #[cfg(not(target_os = "android"))]
+                    Want::Saved(_) | Want::Leave => {}
+                    Want::CopyText(s) => platform::copy_text(s),
+                    Want::CopyImage(w, h, px) => platform::copy_image(w, h, px),
                     Want::Paste => {
-                        if let Ok(mut c) = arboard::Clipboard::new() {
-                            let text = c.get_text().ok().filter(|t| !t.trim().is_empty());
-                            let files = c.get().file_list().unwrap_or_default();
-                            if !files.is_empty() && self.app.typing.is_none() {
-                                self.app.dropped(files);
-                            } else {
-                                let img = c.get_image().ok().and_then(|i| wizlab_engine::RgbaImage::from_raw(i.width as u32, i.height as u32, i.bytes.into_owned())).map(DynamicImage::ImageRgba8);
-                                self.app.pasted(text, img);
-                            }
+                        let (files, text, img) = platform::clipboard();
+                        if !files.is_empty() && self.app.typing.is_none() {
+                            self.app.dropped(files);
+                        } else {
+                            self.app.pasted(text, img);
                         }
                     }
                     Want::Reveal(p) => platform::reveal(&p),
@@ -385,7 +401,11 @@ impl Live {
             }
         }
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "android")]
+    fn ask_files(&mut self, ask: Ask) {
+        platform::ask(ask, self.app.view);
+    }
+    #[cfg(not(any(target_os = "macos", windows, target_os = "android")))]
     fn ask_files(&mut self, ask: Ask) {
         println!("a dialog would open: {ask:?}");
     }
@@ -407,6 +427,9 @@ impl Live {
             (hand.cmd, hand.alt) = (false, false);
         }
         self.app.mods = hand;
+        if e.logical_key == Key::Named(NamedKey::BrowserBack) {
+            return self.app.back();
+        }
         let key = match &e.logical_key {
             Key::Named(n) => match n {
                 NamedKey::Enter => Press::Enter,
@@ -527,18 +550,41 @@ fn letter(k: KeyCode) -> Option<char> {
 
 impl ApplicationHandler<Event> for Shell {
     fn resumed(&mut self, el: &ActiveEventLoop) {
-        if self.live.is_some() {
+        if let Some(l) = &mut self.live {
+            // a phone takes the screen away and gives it back
+            if l.gpu.is_none() {
+                l.hidden = false;
+                l.renew();
+                l.app.poke();
+                l.window.request_redraw();
+            }
             return;
         }
         self.given.extend(platform::given());
         match Live::new(el, &self.line, &self.native, std::mem::take(&mut self.given)) {
-            Ok(l) => self.live = Some(l),
+            Ok(l) => {
+                self.live = Some(l);
+                #[cfg(target_os = "android")]
+                platform::listen(&self.line);
+            }
             Err(e) => {
                 eprintln!("{e}");
+                #[cfg(target_os = "android")]
+                return platform::fail(&e); // Java says it, and ends the program
                 #[cfg(any(target_os = "macos", windows))]
                 rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("WizLab cannot start").set_description(e).show();
+                #[cfg(not(target_os = "android"))]
                 el.exit();
             }
+        }
+    }
+    fn suspended(&mut self, _: &ActiveEventLoop) {
+        if cfg!(target_os = "android") && let Some(l) = &mut self.live {
+            (l.gpu, l.hidden) = (None, true);
+            l.app.touch_lost();
+            // the system may end the program now without a word
+            l.app.keep();
+            l.due = Some(Instant::now());
         }
     }
     fn user_event(&mut self, el: &ActiveEventLoop, e: Event) {
@@ -575,6 +621,7 @@ impl ApplicationHandler<Event> for Shell {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     #[cfg(feature = "drive")]
@@ -582,6 +629,17 @@ fn main() {
         drive::run(&args[1]);
         return;
     }
+    run(args.into_iter().map(PathBuf::from).filter(|p| p.exists()).collect());
+}
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+fn android_main(app: winit::platform::android::activity::AndroidApp) {
+    platform::begin(app);
+    run(vec![]);
+    platform::end(); // one program has one window; the next one starts afresh
+}
+
+fn run(given: Vec<PathBuf>) {
     // what went wrong is written down, because a window has no other place to say it
     let old = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |p| {
@@ -597,6 +655,5 @@ fn main() {
     };
     let line = el.create_proxy();
     let native = Native::new(line.clone());
-    let given = args.into_iter().map(PathBuf::from).filter(|p| p.exists()).collect();
     let _ = el.run_app(&mut Shell { line, native, given, live: None });
 }

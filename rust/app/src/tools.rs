@@ -283,7 +283,7 @@ impl App {
         if matches!(t, Tool::Convert | Tool::Compress) {
             self.step_rows(ui, p, 0);
         }
-        self.pick_or_type(ui, p, "Largest file", 0, Key::Most, &LARGE, Key::MostKb, "No limit", "KB");
+        self.pick_or_type(ui, p, "Largest file", 0, Key::Most, &LARGE, Key::MostKb, "Any", "KB");
         if out.most > 0 {
             small(ui, p, &format!("WizLab looks for the best quality under {}. If that is not enough, the picture gets fewer pixels.", files::size(out.most)));
         }
@@ -710,12 +710,13 @@ impl App {
     }
     /// A helper program is not there.
     pub fn missing(&mut self, ui: &mut Ui, p: &mut Pen, what: &str) {
-        let s = if what == "yt-dlp" && self.renewing { "The downloader is on its way. This is needed only once.".into() } else if what == "yt-dlp" && cfg!(target_os = "macos") { "The downloader could not be fetched. Check your internet, then open this page again.".into() } else if cfg!(target_os = "macos") { format!("{what} is not on this Mac yet. Open Terminal and run: brew install {what}") } else { format!("{what} is missing. Install WizLab again.") };
+        let s = if cfg!(target_os = "android") { "WizLab is getting its helpers ready. You can start already; the work begins when they are.".into() } else if what == "yt-dlp" && self.renewing { "The downloader is on its way. This is needed only once.".into() } else if what == "yt-dlp" && cfg!(target_os = "macos") { "The downloader could not be fetched. Check your internet, then open this page again.".into() } else if cfg!(target_os = "macos") { format!("{what} is not on this Mac yet. Open Terminal and run: brew install {what}") } else { format!("{what} is missing. Install WizLab again.") };
         self.card(ui, p, 20.0, 8.0, |_, ui, p| {
             let th = ui.th;
             let r = p.row(18.0);
-            ui.d.icon(Icon::Alert, r.x + 9.0, r.y + 9.0, 18.0, th.bad(), 1.0);
-            ui.d.text("One thing is missing", r.x + 27.0, r.y + 9.0, 13.5, 600, th.ink, 1.0);
+            let soon = cfg!(target_os = "android");
+            ui.d.icon(if soon { Icon::Info } else { Icon::Alert }, r.x + 9.0, r.y + 9.0, 18.0, if soon { th.accent } else { th.bad() }, 1.0);
+            ui.d.text(if soon { "Almost ready" } else { "One thing is missing" }, r.x + 27.0, r.y + 9.0, 13.5, 600, th.ink, 1.0);
             small(ui, p, &s);
         });
     }
@@ -805,10 +806,15 @@ impl App {
         // the ones that are being worked on come into view by themselves
         let first = self.links.iter().position(|l| matches!(l.state, State::Busy(_))).unwrap_or(0);
         let from = if all { 0 } else { first.min(n.saturating_sub(5)) };
+        let narrow = self.phone();
         for l in self.links.iter().skip(from).take(if all { usize::MAX } else { 5 }) {
             p.near(8.0);
             let r = p.row(74.0);
             if r.y > self.h || r.bottom() < 0.0 {
+                if narrow && let State::Failed(e) = &l.state {
+                    p.near(6.0);
+                    small(ui, p, e);
+                }
                 continue;
             }
             ui.d.fill(r, th.ink, 0.05, 12.0);
@@ -851,6 +857,9 @@ impl App {
                 State::Idle => (if l.long.is_empty() { "Ready".into() } else { format!("Ready · {}", l.long) }, false),
             };
             let line = if l.note.is_empty() { line } else { format!("{line} · {}", l.note) };
+            // beside the picture a phone has no room for a whole sentence
+            let under = if let State::Failed(e) = &l.state && narrow { Some(e.clone()) } else { None };
+            let line = if under.is_some() { "Not downloaded".into() } else { line };
             let mut right = r.right() - 8.0;
             if !matches!(l.state, State::Busy(_) | State::Waiting) {
                 icon_button(ui, right - 15.0, cy, Icon::Close, 13.0, Act::Do(Op::Remove(l.id)), 0.75, "Take off the list");
@@ -862,6 +871,10 @@ impl App {
             }
             ui.d.fit(title.trim(), r.x + 124.0, r.y + 28.0, right - r.x - 130.0, 13.0, 600, th.ink, 1.0);
             ui.d.fit(&line, r.x + 124.0, r.y + 47.0, right - r.x - 130.0, 11.5, 400, if bad { th.bad() } else { th.ink }, if bad { 1.0 } else { INK2 });
+            if let Some(e) = under {
+                p.near(6.0);
+                small(ui, p, &e);
+            }
         }
         if n > 5 {
             p.near(8.0);

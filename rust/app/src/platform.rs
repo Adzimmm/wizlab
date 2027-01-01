@@ -1,20 +1,54 @@
 //! What differs between macOS and Windows: the window's frame, the menu bar, and files opened from outside.
 
+#[cfg(not(target_os = "android"))]
 use crate::Event;
 #[cfg(target_os = "macos")]
 use crate::app::{HUB, Op, Tool};
-use crate::gfx::Rgb;
-use std::path::{Path, PathBuf};
-use winit::error::EventLoopError;
-use winit::event_loop::{EventLoop, EventLoopProxy};
-use winit::window::{Window, WindowAttributes};
+#[cfg(not(target_os = "android"))]
+pub use common::*;
+#[cfg(not(target_os = "android"))]
+use {
+    crate::gfx::Rgb,
+    std::path::{Path, PathBuf},
+    winit::error::EventLoopError,
+    winit::event_loop::{EventLoop, EventLoopProxy},
+    winit::window::{Window, WindowAttributes},
+};
 
 #[cfg(target_os = "macos")]
 pub use mac::*;
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(target_os = "android")]
+pub use crate::android::*;
+#[cfg(not(any(target_os = "macos", windows, target_os = "android")))]
 pub use plain::*;
 #[cfg(windows)]
 pub use win::*;
+
+/// What is the same on every computer.
+#[cfg(not(target_os = "android"))]
+mod common {
+    use std::path::PathBuf;
+    use winit::window::{Theme, Window};
+    use wizlab_engine::{DynamicImage, RgbaImage};
+
+    pub fn dark(w: &Window) -> bool {
+        w.theme() == Some(Theme::Dark)
+    }
+    pub fn copy_text(s: String) {
+        let _ = arboard::Clipboard::new().and_then(|mut c| c.set_text(s));
+    }
+    pub fn copy_image(w: u32, h: u32, px: Vec<u8>) {
+        let _ = arboard::Clipboard::new().and_then(|mut c| c.set_image(arboard::ImageData { width: w as usize, height: h as usize, bytes: px.into() }));
+    }
+    /// Files, words and a picture, whatever is there.
+    pub fn clipboard() -> (Vec<PathBuf>, Option<String>, Option<DynamicImage>) {
+        let Ok(mut c) = arboard::Clipboard::new() else { return Default::default() };
+        let text = c.get_text().ok().filter(|t| !t.trim().is_empty());
+        let files = c.get().file_list().unwrap_or_default();
+        let img = if files.is_empty() { c.get_image().ok().and_then(|i| RgbaImage::from_raw(i.width as u32, i.height as u32, i.bytes.into_owned())).map(DynamicImage::ImageRgba8) } else { None };
+        (files, text, img)
+    }
+}
 
 /// The menus of the Mac's menu bar: name, shortcut and command of every line; `-` is a line between groups.
 #[cfg(target_os = "macos")]
@@ -287,7 +321,7 @@ mod win {
 }
 
 /// Only for checking the program on a computer without macOS or Windows.
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", windows, target_os = "android")))]
 mod plain {
     use super::*;
 

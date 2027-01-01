@@ -4,11 +4,14 @@ use crate::files::*;
 use crate::proc::{self, Halt};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "android"))]
 use std::process::Command;
 
 const LIST: &str = "https://api.github.com/repos/Adzimmm/wizlab/releases?per_page=30";
 /// The Swift and Electron apps are released in the same place, so these have a name of their own.
 const TAG: &str = "rust-v";
+/// How this system puts a new version in place, where that is not for the engine to know. An Android app sets it.
+pub static INSTALLER: std::sync::OnceLock<fn(&Path) -> Res<()>> = std::sync::OnceLock::new();
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Update {
@@ -19,14 +22,36 @@ pub struct Update {
     pub bytes: u64,
 }
 
-pub(crate) fn curl(args: &[&str], halt: &Halt) -> Res<Vec<u8>> {
+/// Reads a list of versions.
+pub(crate) fn read(url: &str, halt: &Halt) -> Res<Vec<u8>> {
+    #[cfg(target_os = "android")]
+    {
+        let mut v = vec![];
+        crate::net::get(url, "WizLab", &[], 30, 20_000_000, halt, &mut v).map_err(sorry)?;
+        Ok(v)
+    }
+    #[cfg(not(target_os = "android"))]
+    curl(&["--max-time", "30", url], halt)
+}
+fn save(url: &str, to: &Path, halt: &Halt) -> Res<()> {
+    #[cfg(target_os = "android")]
+    return crate::net::get(url, "WizLab", &[], 3600, 1_000_000_000, halt, &mut std::fs::File::create(to).map_err(|e| e.to_string())?).map(|_| ()).map_err(sorry);
+    #[cfg(not(target_os = "android"))]
+    curl(&["--output", &to.to_string_lossy(), url], halt).map(|_| ())
+}
+#[cfg(target_os = "android")]
+fn sorry(e: String) -> String {
+    if e == proc::HALTED { e } else { "The update server could not be reached. Check your connection.".into() }
+}
+#[cfg(not(target_os = "android"))]
+fn curl(args: &[&str], halt: &Halt) -> Res<Vec<u8>> {
     // both systems come with it
     let c = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
     proc::run(Command::new(c).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "15", "-A", "WizLab"]).args(args), halt).map_err(|e| if e.halted { e.text } else { "The update server could not be reached. Check your connection.".into() })
 }
 
 pub fn check(current: &str, halt: &Halt) -> Res<Option<Update>> {
-    let list = curl(&["--max-time", "30", LIST], halt)?;
+    let list = read(LIST, halt)?;
     newest(&list, current, std::env::consts::OS)
 }
 
@@ -59,13 +84,17 @@ pub fn newest(list: &[u8], current: &str, os: &str) -> Res<Option<Update>> {
 }
 /// What the file of a release is called; the packaging scripts use the same names.
 pub fn asset(version: &str, os: &str) -> String {
-    if os == "windows" { format!("WizLab-Setup-{version}.exe") } else { format!("WizLab-{version}-mac-arm64.zip") }
+    match os {
+        "windows" => format!("WizLab-Setup-{version}.exe"),
+        "android" => format!("WizLab-{version}-android.apk"),
+        _ => format!("WizLab-{version}-mac-arm64.zip"),
+    }
 }
 
 /// Fetches the file and makes sure that it is the one that was published.
 pub fn fetch(u: &Update, dir: &Path, halt: &Halt) -> Res<PathBuf> {
     let to = dir.join(u.url.rsplit('/').next().unwrap_or("update"));
-    curl(&["--output", &to.to_string_lossy(), &u.url], halt)?;
+    save(&u.url, &to, halt)?;
     verify(&to, &u.sha256)?;
     Ok(to)
 }
@@ -106,8 +135,8 @@ pub fn install(file: &Path, _halt: &Halt) -> Res<()> {
     later(Command::new(keep).args(["/S", "/UPDATE"]))
 }
 #[cfg(not(any(target_os = "macos", windows)))]
-pub fn install(_file: &Path, _halt: &Halt) -> Res<()> {
-    Err("Updates are installed by your system here.".into())
+pub fn install(file: &Path, _halt: &Halt) -> Res<()> {
+    INSTALLER.get().map_or(Err("Updates are installed by your system here.".into()), |go| go(file))
 }
 #[cfg(any(target_os = "macos", windows))]
 fn later(c: &mut Command) -> Res<()> {

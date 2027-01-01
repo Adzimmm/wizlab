@@ -6,6 +6,8 @@ pub mod download;
 pub mod files;
 pub mod helper;
 pub mod images;
+#[cfg(target_os = "android")]
+mod net;
 pub mod privacy;
 pub mod proc;
 pub mod qr;

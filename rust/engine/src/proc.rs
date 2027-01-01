@@ -31,11 +31,33 @@ pub fn tool(name: &str) -> Option<PathBuf> {
     let home = std::env::home_dir().map(|h| h.join(".adzim_downloader/venv/bin"));
     own.into_iter().chain(brew.into_iter().map(PathBuf::from)).chain(std::env::split_paths(&path)).chain(home).map(|d| d.join(&name)).find(|p| p.is_file())
 }
+/// An Android app sets this when it is done with unpacking its programs, well or not.
+pub static UNPACKED: AtomicBool = AtomicBool::new(false);
+/// A program that the work cannot do without. Only for threads that may wait.
 pub fn need(name: &str) -> Res<PathBuf> {
-    tool(name).ok_or_else(|| {
+    let mut at = tool(name);
+    if cfg!(target_os = "android") {
+        // right after an installation they are still being unpacked
+        while at.is_none() && !UNPACKED.load(Relaxed) {
+            std::thread::sleep(Duration::from_millis(250));
+            at = tool(name);
+        }
+        at = at.or_else(|| tool(name));
+    }
+    at.ok_or_else(|| {
         let what = if name == "yt-dlp" { "yt-dlp ffmpeg" } else { "ffmpeg" };
-        if cfg!(target_os = "macos") { format!("This needs {name}. Install it in Terminal with: brew install {what}") } else { format!("{name} is missing. Install WizLab again.") }
+        if cfg!(target_os = "android") { "WizLab could not unpack its helpers. Make some room on the phone, then open WizLab again.".into() } else if cfg!(target_os = "macos") { format!("This needs {name}. Install it in Terminal with: brew install {what}") } else { format!("{name} is missing. Install WizLab again.") }
     })
+}
+
+/// How yt-dlp is started. On Android it is a script, and Python comes with the app.
+pub fn yt_dlp(at: &std::path::Path) -> Command {
+    if cfg!(target_os = "android") && let Some(py) = tool("python") {
+        let mut c = Command::new(py);
+        c.arg(at);
+        return c;
+    }
+    Command::new(at)
 }
 
 /// Where programs look for the ones they start: what is opened from the Finder is not told about Homebrew.

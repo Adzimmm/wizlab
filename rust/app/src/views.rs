@@ -17,7 +17,7 @@ const DOCK: f32 = 60.0;
 const NAV: f32 = 60.0;
 
 pub const HERE: &str = if cfg!(target_os = "macos") { "this Mac" } else if cfg!(target_os = "android") { "this phone" } else { "this computer" };
-pub const SHOW: &str = if cfg!(target_os = "macos") { "Show in Finder" } else { "Show in folder" };
+pub const SHOW: &str = if cfg!(target_os = "macos") { "Show in Finder" } else if cfg!(target_os = "android") { "Open" } else { "Show in folder" };
 
 const RAIL: [(Icon, &str, Op); 7] = [
     (Icon::House, "Overview", Op::Home), (Icon::Qr, "QR Maker", Op::Open(Tool::Qr)), (Icon::Photos, "Image Tools", Op::Hub),
@@ -49,9 +49,13 @@ fn ago(t: u64) -> String {
 /// The title of a page.
 pub fn heading(ui: &mut Ui, p: &mut Pen, name: &str, sub: &str) {
     let th = ui.th;
-    let r = p.row(56.0);
+    // where there is no room beside each other, there is below
+    let lines = if p.w < 400.0 { ui.wrap(sub, p.w, 13.0, 400) } else { vec![sub.to_string()] };
+    let r = p.row(56.0 + 18.0 * (lines.len().max(1) - 1) as f32);
     ui.d.fit(name, r.x, r.y + 17.0, r.w, 30.0, 700, th.ink, 1.0);
-    ui.d.fit(sub, r.x, r.y + 45.0, r.w, 13.0, 400, th.ink, INK2);
+    for (i, l) in lines.iter().enumerate() {
+        ui.d.fit(l, r.x, r.y + 45.0 + 18.0 * i as f32, r.w, 13.0, 400, th.ink, INK2);
+    }
 }
 
 impl App {
@@ -63,7 +67,7 @@ impl App {
             let nav = h - low - 8.0 - NAV;
             self.g = Geo {
                 rail: rect(8.0, nav, w - 16.0, NAV),
-                top: rect(w - 8.0 - 88.0, top + BAR_MID - 23.0, 88.0, 46.0),
+                top: rect(w - 8.0 - 142.0, top + BAR_MID - 23.0, 142.0, 46.0),
                 dock: rect(8.0, mix(h + 20.0, nav - 8.0 - DOCK, self.mo.dock.v), w - 16.0, DOCK),
                 page: rect(0.0, top + 48.0, w, h - top - 48.0),
             };
@@ -167,13 +171,18 @@ impl App {
         ui.d.glass(&[Melt { r: g, round: 22.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look::default());
         ui.zone(g, Act::Bar, "");
         if self.phone() {
-            let (w, cy, on) = ((g.w - 12.0) / RAIL.len() as f32, g.y + g.h / 2.0, self.mo.rail.v);
-            let x = |i: f32| g.x + 6.0 + (i + 0.5) * w;
-            ui.d.fill(rect(x(on) - 23.0, cy - 21.0, 46.0, 42.0), th.accent, 0.16, 14.0);
-            for (i, (icon, _, op)) in RAIL.into_iter().enumerate() {
+            let (w, cy, on) = ((g.w - 20.0) / 5.0, g.y + g.h / 2.0, self.mo.rail.v);
+            let x = |i: f32| g.x + 10.0 + (i + 0.5) * w;
+            // the last two are in the corner at the top, so the mark goes away for them
+            ui.d.fill(rect(x(on.min(4.0)) - 33.0, cy - 23.0, 66.0, 46.0), th.accent, 0.16 * (5.0 - on).clamp(0.0, 1.0), 17.0);
+            for (i, (icon, _, op)) in RAIL.into_iter().take(5).enumerate() {
                 let (_, k) = ui.feel(Act::Do(op));
                 let near = 1.0 - (on - i as f32).abs().min(1.0);
-                ui.d.icon_k(icon, x(i as f32), cy, 23.0, k, blend(th.ink, th.accent, near), mix(0.74, 1.0, near));
+                // the one that is open says its name
+                ui.d.icon_k(icon, x(i as f32), cy - 7.0 * near, mix(23.0, 20.0, near), k, blend(th.ink, th.accent, near), mix(0.78, 1.0, near));
+                if near > 0.02 {
+                    ui.d.text_at(["Home", "QR", "Images", "Download", "Colors"][i], x(i as f32), cy + 12.0, 10.5, 600, th.accent, near, 0.5);
+                }
                 ui.zone(rect(x(i as f32) - w / 2.0, g.y, w, g.h), Act::Do(op), "");
             }
             return;
@@ -204,6 +213,20 @@ impl App {
         ui.d.glass(&[Melt { r: g, round: g.h / 2.0, frost: 1.0, tint: th.plate }], PILL, &th, Look::default());
         ui.zone(g, Act::Bar, "");
         let (mid, cy) = g.mid();
+        if self.phone() {
+            let on = self.rail_at();
+            for (i, (icon, op, at)) in [(Icon::Folder, Op::OpenFolder, 9), (Icon::History, Op::History, 5), (Icon::Sliders, Op::Settings, 6)].into_iter().enumerate() {
+                let x = mid + (i as f32 - 1.0) * 44.0;
+                let act = Act::Do(op);
+                let (_, k) = ui.feel(act);
+                if on == at {
+                    ui.d.dot(x, cy, 36.0, th.accent, 0.16);
+                }
+                ui.d.icon_k(icon, x, cy, 19.0, k, if on == at { th.accent } else { th.ink }, if on == at { 1.0 } else { 0.8 });
+                ui.zone(rect(x - 22.0, g.y, 44.0, g.h), act, "");
+            }
+            return;
+        }
         icon_button(ui, mid - 18.0, cy, Icon::Folder, 17.0, Act::Do(Op::OpenFolder), 0.85, "Open the folder for new files");
         icon_button(ui, mid + 18.0, cy, Icon::Sliders, 17.0, Act::Do(Op::Settings), 0.85, "Settings");
     }
@@ -262,22 +285,33 @@ impl App {
                 (s, Icon::Save, Op::Run, match t { Tool::Qr => self.qr.is_some(), Tool::Download => waiting > 0 || typed, _ => n > 0 })
             }
         };
+        // a phone has no room for every word; the tick and the icons say the rest
+        let small = self.phone();
+        let label = if small && path.is_some() && op == Op::Run && t != Tool::Download { label.split(' ').next().unwrap_or_default().to_string() } else { label };
+        let more = |ui: &mut Ui, right: f32, icon: Icon, s: &'static str, op: Op, tip: &'static str| {
+            if small {
+                icon_button(ui, right - 17.0, cy, icon, 18.0, Act::Do(op), 1.0, s);
+                right - 42.0
+            } else {
+                soft_right(ui, right, cy, (op != Op::Clear).then_some(icon), s, Act::Do(op), tip)
+            }
+        };
         let w = main_w(ui, &label);
         main_button(ui, rect(right - w, cy - 19.0, w, 38.0), icon, &label, if ready { Act::Do(op) } else { Act::Wall }, ready, if op == Op::Run { tip } else { "" });
         right -= w + 10.0;
         if path.is_some() && op != Op::Reveal {
-            right = soft_right(ui, right, cy, Some(Icon::Folder), "Open Folder", Act::Do(Op::Reveal), SHOW);
+            right = more(ui, right, Icon::Folder, "Open Folder", Op::Reveal, SHOW);
         }
         if t == Tool::Qr && self.qr.is_some() {
-            right = soft_right(ui, right, cy, Some(Icon::Paste), "Copy", Act::Do(Op::CopyQr), "Copy the picture");
+            right = more(ui, right, Icon::Paste, "Copy", Op::CopyQr, "Copy the picture");
         }
         if t == Tool::Download && !self.links.is_empty() {
-            right = soft_right(ui, right, cy, None, "Clear the list", Act::Do(Op::Clear), "");
+            right = more(ui, right, Icon::Bin, "Clear the list", Op::Clear, "");
         }
         let bytes: u64 = self.shown().map(|i| i.bytes).sum();
         let (s, good) = match &over {
-            Some(o) => (o.1.clone(), o.2.is_some()),
-            None if t == Tool::Qr => (self.qr.map_or("Type something to make a code.", |_| "Ready. PNG, 1200 px.").into(), false),
+            Some(o) => (if small { o.1.trim_start_matches("Done. ") } else { &o.1 }.to_string(), o.2.is_some()),
+            None if t == Tool::Qr => (self.qr.map_or(if small { "No code yet." } else { "Type something to make a code." }, |_| "Ready. PNG, 1200 px.").into(), false),
             None if t == Tool::Download => (if waiting > 0 { format!("{} ready.", plural(waiting, "link")) } else { "Ready when you are.".into() }, false),
             None if n == 0 => (if t == Tool::Rename { "Choose files to begin." } else { "Choose images to begin." }.into(), false),
             None => (format!("{} · {}", plural(n, match t { Tool::Gif | Tool::Video => "video", Tool::Rename => "file", _ => "image" }), files::size(bytes)), false),
@@ -428,7 +462,7 @@ impl App {
         let th = ui.th;
         let r = p.row(58.0);
         ui.d.fit("What are we making today?", r.x, r.y + 16.0, r.w, if self.phone() { 25.0 } else { 28.0 }, 700, th.ink, 1.0);
-        ui.d.fit("Drop a file. Choose a tool. Get it done.", r.x, r.y + 45.0, r.w, 14.0, 400, th.ink, INK2);
+        ui.d.fit(if self.phone() { "Choose a tool. Add a file. Get it done." } else { "Drop a file. Choose a tool. Get it done." }, r.x, r.y + 45.0, r.w, 14.0, 400, th.ink, INK2);
         self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| a.drop_area(ui, p, "Drop your files here", "Images · Videos", Icon::Inbox, "Choose files"));
 
         // four beside each other, or two over two where that is too narrow
@@ -444,6 +478,7 @@ impl App {
             tile(ui, c.x + 20.0, c.y + 20.0, 46.0, icon, colours);
             ui.d.icon(Icon::Arrow, c.right() - 28.0, c.y + 42.0, 16.0, th.ink, mix(0.4, 1.0, hv));
             ui.d.fit(name, c.x + 20.0, c.y + 92.0, w - 36.0, 15.0, 600, th.ink, 1.0);
+            let what = if w < 240.0 { ["Link, WiFi, chat", "Convert, resize…", "Video and sound", "Codes, palettes"][i] } else { what };
             ui.d.fit(what, c.x + 20.0, c.y + 114.0, w - 36.0, 12.0, 400, th.ink, INK2);
             ui.zone(c, act, "");
         }
@@ -581,7 +616,7 @@ impl App {
             ui.d.icon(Icon::History, cx, cy - 34.0, 46.0, th.ink, INK3);
             let none = self.history.is_empty();
             ui.d.text_at(if none { "Nothing here yet" } else { "No record matches" }, cx, cy + 12.0, 16.0, 600, th.ink, 1.0, 0.5);
-            ui.d.text_at(if none { "Files you make are listed here, on this computer only." } else { "Try another word or another filter." }, cx, cy + 36.0, 12.5, 400, th.ink, INK2, 0.5);
+            ui.d.text_at(if none { "Files you make are listed here, and nowhere else." } else { "Try another word or another filter." }, cx, cy + 36.0, 12.5, 400, th.ink, INK2, 0.5);
         }
         let h = 64.0;
         let all = p.row((list.len() as f32 * (h + 8.0) - 8.0).max(0.0));

@@ -89,10 +89,12 @@ pub fn title(ui: &mut Ui, p: &mut Pen, s: &str) {
 }
 /// A few words in small letters, over as many lines as it takes.
 pub fn small(ui: &mut Ui, p: &mut Pen, s: &str) {
-    let lines = ui.wrap(s, p.w, 11.5, 400);
-    let r = p.row(lines.len() as f32 * 16.0);
+    // on a phone everything is held farther from the eye than its size suggests
+    let (size, line) = if p.w < 400.0 { (12.5, 18.0) } else { (11.5, 16.0) };
+    let lines = ui.wrap(s, p.w, size, 400);
+    let r = p.row(lines.len() as f32 * line);
     for (i, l) in lines.iter().enumerate() {
-        ui.d.text(l, r.x, r.y + 8.0 + i as f32 * 16.0, 11.5, 400, ui.th.ink, INK2);
+        ui.d.text(l, r.x, r.y + line / 2.0 + i as f32 * line, size, 400, ui.th.ink, INK2);
     }
 }
 /// The same with an icon before it.
@@ -465,7 +467,7 @@ impl App {
     /// Where new files go, and the button to change that.
     pub fn save_to(&mut self, ui: &mut Ui, p: &mut Pen) {
         let th = ui.th;
-        let n = self.set.folder.display().to_string();
+        let n = if cfg!(target_os = "android") { "Download › WizLab".into() } else { self.set.folder.display().to_string() };
         let act = Act::Do(Op::Folder);
         if p.slim() {
             let r = p.row(18.0);
@@ -474,6 +476,9 @@ impl App {
             p.near(8.0);
             let n = short_path(ui, &n, r.w, 11.5);
             small(ui, p, &n);
+            if cfg!(target_os = "android") {
+                return; // the one folder that every app on a phone may show
+            }
             p.near(10.0);
             let r = p.row(30.0);
             let w = soft_w(ui, false, "Change folder…");

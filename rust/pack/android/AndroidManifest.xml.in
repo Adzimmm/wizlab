@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.adzim.wizlab" android:versionCode="@CODE@" android:versionName="@VERSION@">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <!-- for the downloader and for looking for new versions; files are never sent anywhere -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <!-- only Android 10 and older ask for this to put files into Downloads -->
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <application android:label="WizLab" android:icon="@mipmap/icon" android:theme="@style/App" android:extractNativeLibs="true"
+      android:requestLegacyExternalStorage="true" android:allowBackup="false" android:hasFragileUserData="true" android:enableOnBackInvokedCallback="false">
+    <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="stateHidden|adjustResize"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+      <meta-data android:name="android.app.lib_name" android:value="wizlab"/>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <!-- "Share" in another app: pictures, videos and links -->
+      <intent-filter android:label="WizLab">
+        <action android:name="android.intent.action.SEND"/>
+        <action android:name="android.intent.action.SEND_MULTIPLE"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="image/*"/>
+        <data android:mimeType="video/*"/>
+      </intent-filter>
+      <intent-filter android:label="WizLab">
+        <action android:name="android.intent.action.SEND"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="text/plain"/>
+      </intent-filter>
+    </activity>
+    <provider android:name=".Files" android:authorities="com.adzim.wizlab.files" android:exported="false" android:grantUriPermissions="true"/>
+  </application>
+</manifest>

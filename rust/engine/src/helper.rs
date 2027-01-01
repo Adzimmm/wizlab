@@ -1,7 +1,7 @@
 //! Keeps the downloader, yt-dlp, up to date by itself: sites change all the time, and an old one stops working.
 
 use crate::files::Res;
-use crate::proc::{Halt, run, tool};
+use crate::proc::{Halt, run, tool, yt_dlp};
 use crate::update::{self, Update};
 use std::path::Path;
 use std::process::Command;
@@ -12,7 +12,7 @@ fn number(v: &str) -> Option<Vec<u32>> {
     v.trim().split('.').map(|p| p.parse().ok()).collect::<Option<Vec<_>>>().filter(|v| v.len() >= 3)
 }
 pub fn version(p: &Path, halt: &Halt) -> Option<String> {
-    let o = run(Command::new(p).args(["--ignore-config", "--version"]), halt).ok()?;
+    let o = run(yt_dlp(p).args(["--ignore-config", "--version"]), halt).ok()?;
     Some(String::from_utf8_lossy(&o).trim().to_string()).filter(|v| number(v).is_some())
 }
 
@@ -36,7 +36,11 @@ pub fn renew(home: &Path, halt: &Halt) -> Res<Option<String>> {
         run(Command::new(&p).args(["--ignore-config", "-U"]), halt).map_err(|e| e.last())?;
         return Ok(version(&p, halt).filter(|v| Some(v) != old.as_ref()));
     }
-    let u = newest(&update::curl(&["--max-time", "30", LATEST], halt)?, "yt-dlp_macos.zip").ok_or("The list of versions could not be read.")?;
+    let phone = cfg!(target_os = "android");
+    if phone {
+        crate::proc::need("python")?; // the app is still being unpacked
+    }
+    let u = newest(&update::read(LATEST, halt)?, if phone { "yt-dlp" } else { "yt-dlp_macos.zip" }).ok_or("The list of versions could not be read.")?;
     let old = tool("yt-dlp").and_then(|p| version(&p, halt));
     if old.as_deref().and_then(number) >= number(&u.version) {
         return Ok(None);
@@ -44,6 +48,14 @@ pub fn renew(home: &Path, halt: &Halt) -> Res<Option<String>> {
     std::fs::create_dir_all(home).map_err(|e| e.to_string())?;
     let d = tempfile::Builder::new().prefix(".new-").tempdir_in(home).map_err(|e| e.to_string())?;
     let zip = update::fetch(&u, d.path(), halt)?;
+    if phone {
+        // one file; it has to start here before it takes the place of the one that works
+        if version(&zip, halt).and_then(|v| number(&v)) != number(&u.version) {
+            return Err("The new downloader does not start on this phone.".into());
+        }
+        std::fs::rename(&zip, home.join("yt-dlp")).map_err(|e| format!("The downloader could not be put in place: {e}"))?;
+        return Ok(Some(u.version));
+    }
     let new = d.path().join("new");
     run(Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(&zip).arg(&new), halt).map_err(|e| e.last())?;
     // it has to start here before it takes the place of the one that works

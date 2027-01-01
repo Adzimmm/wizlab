@@ -1,8 +1,11 @@
 //! Videos of public posts on Threads, which yt-dlp does not know. The page of a post carries the addresses of its videos.
 
 use crate::files::*;
-use crate::proc::{Halt, run};
+use crate::proc::Halt;
+#[cfg(not(target_os = "android"))]
+use crate::proc::run;
 use serde_json::Value;
+#[cfg(not(target_os = "android"))]
 use std::process::Command;
 
 #[derive(Debug, PartialEq)]
@@ -41,11 +44,23 @@ fn code(url: &str) -> Option<&str> {
 }
 
 pub fn open(url: &str, halt: &Halt) -> Res<Post> {
-    let curl = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
-    // asked as a browser opens a page; without this only an empty frame comes
-    let page = run(Command::new(curl).args(if cfg!(windows) { &[][..] } else { &["--compressed"] }).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "40", "--max-filesize", "20000000",
+    let wrong = |halted: bool, text: String| if halted { text } else if text.contains("error: 4") { "404 not found".into() } else { "The connection failed.".to_string() };
+    #[cfg(not(target_os = "android"))]
+    let page = {
+        let curl = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
+        // asked as a browser opens a page; without this only an empty frame comes
+        run(Command::new(curl).args(if cfg!(windows) { &[][..] } else { &["--compressed"] }).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "40", "--max-filesize", "20000000",
         "-A", "Mozilla/5.0", "-H", "Accept: text/html", "-H", "Sec-Fetch-Mode: navigate", "-w", "\n%{url_effective}", "--", &url.replacen("http://", "https://", 1)]), halt)
-        .map_err(|e| if e.halted { e.text } else if e.text.contains("error: 4") { "404 not found".into() } else { "The connection failed.".into() })?;
+        .map_err(|e| wrong(e.halted, e.text))?
+    };
+    #[cfg(target_os = "android")]
+    let page = {
+        let mut d = vec![];
+        let at = crate::net::get(&url.replacen("http://", "https://", 1), "Mozilla/5.0", &[("Accept", "text/html"), ("Sec-Fetch-Mode", "navigate")], 40, 20_000_000, halt, &mut d).map_err(|e| wrong(e == crate::proc::HALTED, e))?;
+        d.push(b'\n');
+        d.extend(at.into_bytes());
+        d
+    };
     let page = String::from_utf8_lossy(&page);
     let (html, at) = page.rsplit_once('\n').unwrap_or((&page, ""));
     // a shared link leads to the post; one that is gone leads somewhere else

@@ -170,6 +170,11 @@ pub enum Want {
     Typing(bool),
     CopyText(String),
     CopyImage(u32, u32, Vec<u8>),
+    /// new files are there; a phone tells its gallery
+    Saved(Vec<PathBuf>),
+    /// away from the program, which goes on
+    #[allow(dead_code)]
+    Leave,
     Paste,
     Reveal(PathBuf),
 }
@@ -340,6 +345,9 @@ pub struct App {
     pub lights: bool,
     /// what the system keeps for itself at the top and the bottom of a phone's screen
     pub edge: (f32, f32),
+    /// how high the keyboard of a phone stands, and for how many pictures a field is still brought above it
+    keys: f32,
+    lift: u8,
     finger: Option<Finger>,
     /// how fast the page goes on after a finger has left it
     fling: f32,
@@ -453,7 +461,7 @@ impl App {
         let soft = |v| Spring::new(v, 170.0, 1.0);
         let mut a = App {
             ui: Some(Box::new(Ui::new(dpr, bundled))),
-            w: 1200.0, h: 780.0, lights: false, edge: (0.0, 0.0), finger: None, fling: 0.0, sys_dark: false, sys_solid: false, now: 0.0, need: 3,
+            w: 1200.0, h: 780.0, lights: false, edge: (0.0, 0.0), keys: 0.0, lift: 0, finger: None, fling: 0.0, sys_dark: false, sys_solid: false, now: 0.0, need: 3,
             mo: Motion { dock: s(0.0), rail: s(0.0), dark: soft(0.0), toast: s(0.0), sheet: s(0.0), page: soft(1.0), menu: soft(0.0), drop: soft(0.0), glow: soft(0.0) },
             g: Geo::default(), mods: Mods::default(), wants: vec![],
             view: View::Home, tool: Tool::Convert, items: vec![], links: vec![], big: None, batch: None, over: None, history: store::history(), history_saved: true,
@@ -482,7 +490,9 @@ impl App {
     fn keep_helper(&mut self) {
         let due = self.set.updates && now() > self.set.renewed + 20 * 3600;
         let lost = !self.helpers.1 && self.view == View::Tool(Tool::Download);
-        if self.awake && !self.renewing && (due || lost) {
+        // a phone unpacks its helpers first, and says when that is done
+        let ready = !cfg!(target_os = "android") || self.helpers.1;
+        if self.awake && ready && !self.renewing && (due || lost) {
             self.renewing = true;
             self.crew.renew(store::helpers());
         }
@@ -534,6 +544,7 @@ impl App {
             self.poke();
         }
         self.glide(dt);
+        self.lift_field();
         self.follow();
         self.show_one();
         self.mo.dock.to = self.has_dock() as u8 as f32;
@@ -824,7 +835,7 @@ impl App {
                     let notes: String = u.notes.lines().filter(|l| !l.trim().is_empty()).take(6).map(|l| l.trim_start_matches(['#', '*', '-', ' '])).collect::<Vec<_>>().join("\n");
                     self.sheet = Some(Sheet {
                         title: format!("WizLab {} is ready", u.version),
-                        text: format!("You have {}. It is a download of {}, and WizLab opens again by itself.{}{notes}", env!("CARGO_PKG_VERSION"), files::size(u.bytes), if notes.is_empty() { "" } else { "\n\n" }),
+                        text: format!("You have {}. It is a download of {}{}.{}{notes}", env!("CARGO_PKG_VERSION"), files::size(u.bytes), if cfg!(target_os = "android") { "" } else { ", and WizLab opens again by itself" }, if notes.is_empty() { "" } else { "\n\n" }),
                         yes: "Update now", no: "Later", op: Op::Install, danger: false,
                     });
                     self.update = Some(u);
@@ -836,6 +847,7 @@ impl App {
             News::Installed(r) => {
                 self.installing = None;
                 match r {
+                    Ok(()) if cfg!(target_os = "android") => {} // the phone asks, and closes WizLab itself
                     Ok(()) => self.close_down(),
                     Err(e) => self.tell(e),
                 }
@@ -901,6 +913,7 @@ impl App {
         let Some(b) = &mut self.batch else { return };
         b.done += 1;
         if let Ok(m) = &r {
+            self.wants.push(Want::Saved(m.files.clone()));
             b.last = m.files.first().cloned().or(b.last.take());
             (b.before, b.after) = (b.before + before, b.after + m.after);
         } else {
@@ -1763,6 +1776,7 @@ impl App {
         let s = self.words(k.0, k.1);
         self.fields.insert(k, Field::with(&s));
         self.typing = Some(k);
+        self.lift = 3;
         self.wants.push(Want::Typing(true));
     }
     pub fn end_typing(&mut self) {
@@ -2107,8 +2121,70 @@ impl App {
     pub fn phone(&self) -> bool {
         self.w < 700.0
     }
+    /// How much the system keeps for itself at the top and at the bottom, and how high its keyboard stands.
+    #[allow(dead_code)]
+    pub fn edges(&mut self, top: f32, low: f32, keys: f32) {
+        // the icons go under the keyboard, and the button that does the work stands on it
+        self.edge = (top, if keys > 0.0 { (keys - 68.0).max(low) } else { low });
+        if keys > 0.0 {
+            self.lift = 3;
+        } else if std::mem::replace(&mut self.keys, keys) > 0.0 {
+            self.end_typing(); // the person put the keyboard away
+        }
+        self.keys = keys;
+        self.poke();
+    }
+    /// What is being typed into is brought above the keyboard.
+    fn lift_field(&mut self) {
+        let Some(k) = self.typing.filter(|_| self.lift > 0) else { return };
+        self.lift -= 1;
+        let low = self.h - self.edge.1 - if self.mo.dock.to > 0.5 { 150.0 } else { 80.0 };
+        let top = self.edge.0 + 70.0;
+        if let Some(r) = self.u().zones.iter().find(|z| z.act == Act::Type(k.0, k.1)).map(|z| z.r) {
+            let by = (r.y + r.h - low).max(0.0).min(r.y - top);
+            self.scroll = (self.scroll + by).clamp(0.0, self.most);
+        }
+        self.poke();
+    }
+    /// The button that every Android phone has: out of what is open, then a step back, and at the end away.
+    pub fn back(&mut self) {
+        if self.sheet.is_some() || self.menu.is_some() || self.typing.is_some() {
+            self.key(Press::Esc, None);
+        } else if self.view == View::Home {
+            self.wants.push(Want::Leave);
+        } else {
+            self.run(Op::Leave);
+        }
+    }
+    /// Python, ffmpeg and yt-dlp have been unpacked.
+    #[allow(dead_code)]
+    pub fn tools_ready(&mut self) {
+        self.helpers = helpers();
+        self.keep_helper();
+    }
+    /// Writes down what has to last.
+    pub fn keep(&mut self) {
+        self.set.save();
+        store::save_history(&self.history);
+    }
+    /// A finger is wider than a pointer: what is small is also found right beside it, within 44 points.
+    fn near(&mut self, x: f32, y: f32) -> (f32, f32) {
+        let dull = |a: Act| matches!(a, Act::Page | Act::Bar | Act::Wall | Act::CloseMenu);
+        if self.act_at(x, y).is_some_and(|a| !dull(a)) {
+            return (x, y);
+        }
+        let z = &self.u().zones;
+        // what lies over the page hides what is under it
+        let from = z.iter().rposition(|z| z.r.has(x, y) && dull(z.act)).unwrap_or(0);
+        let far = |r: Rect| { let (mx, my) = ((44.0 - r.w).max(0.0) / 2.0, (44.0 - r.h).max(0.0) / 2.0); rect(r.x - mx, r.y - my, r.w + 2.0 * mx, r.h + 2.0 * my) };
+        z[from..].iter().filter(|z| !dull(z.act) && far(z.r).has(x, y)).map(|z| (x.clamp(z.r.x + 1.0, z.r.x + z.r.w - 1.0), y.clamp(z.r.y + 1.0, z.r.y + z.r.h - 1.0))).min_by(|a, b| {
+            let d = |p: &(f32, f32)| (p.0 - x).powi(2) + (p.1 - y).powi(2);
+            d(a).total_cmp(&d(b))
+        }).unwrap_or((x, y))
+    }
     pub fn touch_down(&mut self, x: f32, y: f32) {
         self.fling = 0.0;
+        let (x, y) = self.near(x, y);
         self.point(x, y);
         self.finger = Some(Finger { from: (x, y), last: (x, y, self.now), moves: false });
         // these are moved in every direction, so the page stays
@@ -2134,20 +2210,26 @@ impl App {
             if f.moves {
                 let dy = f.last.1 - y;
                 self.wheel(0.0, dy);
-                let v = dy / ((self.now - f.last.2) as f32).max(0.004);
-                self.fling = self.fling * 0.4 + v * 0.6;
+                if dy != 0.0 {
+                    let v = dy / ((self.now - f.last.2) as f32).max(0.004);
+                    self.fling = self.fling * 0.4 + v * 0.6;
+                }
             }
         }
-        f.last = (x, y, self.now);
+        if (x, y) != (f.last.0, f.last.1) {
+            f.last = (x, y, self.now);
+        }
         self.finger = Some(f);
     }
     pub fn touch_up(&mut self, x: f32, y: f32) {
+        // a slow phone leaves out the last part of the way
+        self.touch_move(x, y);
         let Some(f) = self.finger.take() else { return };
         if self.pressed.is_some() {
             self.point(x, y);
             self.release();
         } else if !f.moves {
-            self.point(x, y);
+            self.point(f.from.0, f.from.1);
             self.press();
             self.release();
         }

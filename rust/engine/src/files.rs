@@ -14,10 +14,15 @@ pub struct Policy {
 }
 
 impl Policy {
+    /// Where unfinished work lies: beside the results, so that the last step is one rename. Android's shared folders are slow
+    /// and know no links, so there it is a place of the app's own.
+    pub fn desk(&self) -> PathBuf {
+        if cfg!(target_os = "android") { std::env::temp_dir() } else { self.folder.clone() }
+    }
     /// A file beside the place where the result will be, so that only a finished one takes its name.
     pub fn stage(&self) -> Res<NamedTempFile> {
         std::fs::create_dir_all(&self.folder).map_err(|e| format!("The output folder cannot be used: {e}"))?;
-        tempfile::Builder::new().prefix(".wizlab-").tempfile_in(&self.folder).map_err(|e| format!("The output folder cannot be written to: {e}"))
+        tempfile::Builder::new().prefix(".wizlab-").tempfile_in(self.desk()).map_err(|e| format!("The output folder cannot be written to: {e}"))
     }
     pub fn save(&self, data: &[u8], stem: &str, ext: &str) -> Res<PathBuf> {
         let mut t = self.stage()?;
@@ -39,6 +44,7 @@ impl Policy {
         self.publish(t, stem, ext)
     }
     /// Gives a finished file its name; the next free number if that name is taken.
+    #[cfg_attr(target_os = "android", allow(unused_mut))]
     pub fn publish(&self, mut t: NamedTempFile, stem: &str, ext: &str) -> Res<PathBuf> {
         t.flush().map_err(|e| e.to_string())?;
         // temporary files are private; a saved one is like any other
@@ -50,6 +56,25 @@ impl Policy {
         let name = safe(&format!("{stem}{}", self.suffix));
         for n in 1..100_000 {
             let out = self.folder.join(if n == 1 { format!("{name}.{ext}") } else { format!("{name}_{n}.{ext}") });
+            #[cfg(target_os = "android")]
+            {
+                let say = |e: std::io::Error| format!("The file could not be saved: {e}");
+                match std::fs::OpenOptions::new().write(true).create_new(true).open(&out) {
+                    Ok(mut f) => {
+                        let r = std::fs::File::open(t.path()).and_then(|mut from| std::io::copy(&mut from, &mut f)).and_then(|_| f.sync_all());
+                        if let Err(e) = r {
+                            let _ = std::fs::remove_file(&out); // it was made here a moment ago
+                            return Err(say(e));
+                        }
+                        return Ok(out);
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    // a file from before WizLab was installed again is there, but cannot be seen
+                    Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && n < 50 => continue,
+                    Err(e) => return Err(say(e)),
+                }
+            }
+            #[cfg(not(target_os = "android"))]
             match t.persist_noclobber(&out) {
                 Ok(_) => return Ok(out),
                 Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => t = e.file,

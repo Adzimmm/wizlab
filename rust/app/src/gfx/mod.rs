@@ -90,7 +90,7 @@ pub struct Theme {
 /// Secondary text.
 pub const INK2: f32 = 0.66;
 /// Text that only accompanies.
-pub const INK3: f32 = 0.5;
+pub const INK3: f32 = 0.58;
 pub const REC: Rgb = [1.0, 0.271, 0.227];
 
 impl Theme {

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Writes the licences of everything that is inside WizLab: the libraries, the font and, for Windows, the helpers. `licences.py mac|windows`"""
+"""Writes the licences of everything that is inside WizLab: the libraries, the font and, for Windows and Android, the helpers. `licences.py mac|windows|android`"""
 import json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WIN = sys.argv[1:] == ["windows"]
+WIN, PHONE = sys.argv[1:] == ["windows"], sys.argv[1:] == ["android"]
 libs = {}
-for target in ("x86_64-pc-windows-gnullvm" if WIN else "aarch64-apple-darwin",):
+for target in ("x86_64-pc-windows-gnullvm" if WIN else "aarch64-linux-android" if PHONE else "aarch64-apple-darwin",):
     m = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", target], cwd=ROOT, capture_output=True, check=True).stdout)
     used = {n["id"] for n in m["resolve"]["nodes"]}
     for p in m["packages"]:
-        if p["id"] in used and p["name"] not in ("wizlab", "wizlab-engine"):
+        if p["id"] in used and p["name"] not in ("wizlab", "wizlab-engine", "wizlab-android"):
             libs[(p["name"], p["version"])] = p
 
 texts, bare = {}, []
@@ -51,5 +51,17 @@ if WIN:
 WizLab starts these programs; they are not part of it.
 FFmpeg (ffmpeg, ffprobe and their libraries): GPL version 3, text below. Source: https://github.com/FFmpeg/FFmpeg, built by https://github.com/BtbN/FFmpeg-Builds
 yt-dlp: The Unlicense; its Windows program holds parts under other licences, GPL version 3 or later as a whole. Source: https://github.com/yt-dlp/yt-dlp
+""")
+        print(o.read().strip())
+if PHONE:
+    with open(os.path.join(ROOT, "pack/android/GPL-3.txt"), encoding="utf8") as o:
+        print("\n" + "=" * 78 + "\nThe helpers\n" + "=" * 78 + """
+
+WizLab starts these programs; they are not part of it. They are the ones that youtubedl-android publishes, unchanged.
+FFmpeg (ffmpeg, ffprobe and their libraries): GPL version 3, text below. Source: https://github.com/FFmpeg/FFmpeg
+yt-dlp: The Unlicense, with parts under other licences. Source: https://github.com/yt-dlp/yt-dlp
+Python: PSF License, https://docs.python.org/3/license.html
+QuickJS: MIT, https://github.com/quickjs-ng/quickjs
+How they were built for Android: https://github.com/JunkFood02/youtubedl-android (GPL version 3), from the packages of https://github.com/termux/termux-packages
 """)
         print(o.read().strip())

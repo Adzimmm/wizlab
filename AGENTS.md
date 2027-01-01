@@ -8,7 +8,7 @@ WizLab is a desktop toolbox by Adzim. It has PDF tools, image tools, Video to GI
 | App | Folder | Version | Stack |
 |---|---|---|---|
 | WizLab Mac | `mac/` | 2.4.19 (CFBundleVersion 40) | Swift + SwiftUI, PDFKit, PDFium via `PDFiumBridge.c`, ImageIO, AVFoundation, Vision |
-| WizLab (new) | `rust/` | 0.6.1 | Rust, one program for Mac and Windows: wgpu + winit, the glass renderer of the owner's BeatAI, ffmpeg and yt-dlp as helpers |
+| WizLab (new) | `rust/` | 0.7.0 | Rust, one program for Mac, Windows and Android: wgpu + winit, the glass renderer of the owner's BeatAI, ffmpeg and yt-dlp as helpers |
 
 There was a third, the old WizLab Windows 1.3.2 (`windows/`, Electron). The owner had it removed on 1 January 2027. Its source is in the git history before that day, and its installer stays on the Releases page.
 
@@ -38,7 +38,9 @@ The owner speaks Malay. Write UI text in English. Write messages to the owner in
   - The `test-*.sh` scripts compile the sources with `-D TESTING` together with a review program from `mac/tests/`.
 - `rust/`: the new WizLab, shown to people as just "WizLab". Read `rust/README.md` first.
   - The owner wants no PDF tools in it. The layout and the tool icons are those of WizLab Mac (`mac/source/`); only the glass style comes from BeatAI.
-  - `engine/` must stay free of anything about windows and screens, because it is meant for Android later.
+  - `engine/` must stay free of anything about windows and screens, because the Android app uses it too.
+  - `android/` builds the same program as `app/` as a library for Android; only `app/src/android.rs` and `pack/android/` are its own. A narrow window (under 700 points) gets the arrangement for phones.
+  - The Android signing key is in `~/.wizlab` of whoever builds it. Never commit it. A phone takes an update only when the same key signed it.
   - It has its own app id, settings folder and release tags (`rust-v…`), apart from those of the Swift app. Its name is the same, though: on a Mac it takes the place of the Swift app.
 - `sync-from-sources.sh`: copies the owner's working folders into this repo. It only works on the owner's Mac.
 
@@ -61,6 +63,7 @@ bash mac/scripts/test-image-hub.sh
 cd rust && cargo test               # engine and interface, without a window
 pack/make_mac.sh                    # on a Mac: app, DMG and the zip for updates
 pack/make_windows.sh                # Windows installer, on a Mac or Linux
+pack/make_android.sh                # Android APK, on a Mac or Linux with the Android SDK and NDK
 ```
 
 ## Known pitfalls (learned the hard way)

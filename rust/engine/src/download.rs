@@ -1,7 +1,7 @@
 //! Downloads, with yt-dlp. It knows well over a thousand sites and looks for a video in the page of every other one.
 
 use crate::files::*;
-use crate::proc::{Halt, follow, need, paths, run};
+use crate::proc::{yt_dlp, Halt, follow, need, paths, run};
 use crate::threads;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -118,7 +118,7 @@ pub fn peek(url: &str, halt: &Halt) -> Res<Peek> {
         let p = threads::open(url, halt).map_err(|e| sorry(&e))?;
         (p.title, p.still.unwrap_or_default(), String::new())
     } else {
-        let o = run(Command::new(need("yt-dlp")?).env("PATH", paths()).args(["--ignore-config", "--no-warnings", "--color", "never", "--no-playlist", "--playlist-items", "1", "--skip-download", "--socket-timeout", "20", "--print", "%(title)s\n%(thumbnail|)s\n%(duration_string|)s", "--", url]), halt).map_err(|e| sorry(&e.last()))?;
+        let o = run(yt_dlp(&need("yt-dlp")?).env("PATH", paths()).args(["--ignore-config", "--no-warnings", "--color", "never", "--no-playlist", "--playlist-items", "1", "--skip-download", "--socket-timeout", "20", "--print", "%(title)s\n%(thumbnail|)s\n%(duration_string|)s", "--", url]), halt).map_err(|e| sorry(&e.last()))?;
         let o = String::from_utf8_lossy(&o).into_owned();
         let mut l = o.lines().map(|l| l.trim().to_string());
         let (title, still, long) = (l.next().unwrap_or_default(), l.next().unwrap_or_default(), l.next().unwrap_or_default());
@@ -131,8 +131,17 @@ fn picture(url: &str, halt: &Halt) -> Option<image::DynamicImage> {
     if !url.starts_with("https://") {
         return None;
     }
-    let curl = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
-    let d = run(Command::new(curl).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "30", "--max-filesize", "15000000", "-A", "Mozilla/5.0", "--", url]), halt).ok()?;
+    #[cfg(target_os = "android")]
+    let d = {
+        let mut d = vec![];
+        crate::net::get(url, "Mozilla/5.0", &[], 30, 15_000_000, halt, &mut d).ok()?;
+        d
+    };
+    #[cfg(not(target_os = "android"))]
+    let d = {
+        let curl = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
+        run(Command::new(curl).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "30", "--max-filesize", "15000000", "-A", "Mozilla/5.0", "--", url]), halt).ok()?
+    };
     Some(crate::images::shrink(image::load_from_memory(&d).ok()?, 360))
 }
 
@@ -213,6 +222,10 @@ fn args(url: &str, name: Option<&str>, h: &How, stage: &Path, ffmpeg: &Path) -> 
     if let Some((from, to)) = h.part {
         add(&["--download-sections", &format!("*{from}-{to}"), "--force-keyframes-at-cuts"]);
     }
+    // YouTube asks a small puzzle in JavaScript; a phone has nothing of its own that solves it
+    if cfg!(target_os = "android") && let Some(js) = crate::proc::tool("qjs") {
+        add(&["--js-runtimes", &format!("quickjs:{}", js.display())]);
+    }
     add(&["--", url]);
     a
 }
@@ -222,9 +235,9 @@ fn once(url: &str, name: Option<&str>, h: &How, save: &Policy, halt: &Halt, tell
     let (yt, ffmpeg) = (need("yt-dlp").map_err(fail)?, need("ffmpeg").map_err(fail)?);
     std::fs::create_dir_all(&save.folder).map_err(|e| fail(format!("The output folder cannot be used: {e}")))?;
     // finished files move into the folder; what was cancelled disappears with this one
-    let stage = tempfile::Builder::new().prefix(".wizlab-").tempdir_in(&save.folder).map_err(|e| fail(format!("The output folder cannot be written to: {e}")))?;
+    let stage = tempfile::Builder::new().prefix(".wizlab-").tempdir_in(save.desk()).map_err(|e| fail(format!("The output folder cannot be written to: {e}")))?;
     let (mut done, mut wrong) = (vec![], None);
-    let r = follow(Command::new(yt).env("PATH", paths()).args(args(url, name, h, stage.path(), &ffmpeg)), halt, |l| {
+    let r = follow(yt_dlp(&yt).env("PATH", paths()).args(args(url, name, h, stage.path(), &ffmpeg)), halt, |l| {
         if let Some(p) = l.strip_prefix("@P ") {
             let n: Vec<Option<f64>> = p.split(' ').map(|v| v.parse().ok()).collect();
             if let [Some(got), a, b] = n[..] && let Some(all) = a.or(b).filter(|a| *a > 0.0) {

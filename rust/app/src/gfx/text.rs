@@ -168,6 +168,8 @@ impl Text {
         // for names in other scripts; read only when one turns up
         let spare = if cfg!(target_os = "macos") {
             vec!["/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/System/Library/Fonts/SFArabic.ttf"]
+        } else if cfg!(target_os = "android") {
+            vec!["/system/fonts/NotoSansCJK-Regular.ttc", "/system/fonts/NotoNaskhArabic-Regular.ttf", "/system/fonts/Roboto-Regular.ttf", "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf"]
         } else {
             vec!["C:\\Windows\\Fonts\\seguisym.ttf", "C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\malgun.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
         };
