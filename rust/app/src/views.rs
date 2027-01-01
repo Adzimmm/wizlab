@@ -535,9 +535,9 @@ impl App {
         });
         let q = self.fields.get(&(0, Key::Hist)).map_or(String::new(), |f| f.text.trim().to_lowercase());
         let list: Vec<usize> = self.history.iter().enumerate().filter(|(_, e)| match self.filter { 1 => e.to.is_some(), 2 => e.to.is_none(), _ => true }).filter(|(_, e)| q.is_empty() || [e.tool.as_str(), &e.from, &e.note].iter().any(|s| s.to_lowercase().contains(&q)) || e.to.as_ref().is_some_and(|p| files::name(p).to_lowercase().contains(&q))).map(|(i, _)| i).collect();
-        let r = p.row(30.0);
-        ui.d.text(&plural(list.len(), "record"), r.x + 2.0, r.y + 15.0, 12.5, 400, th.ink, INK2);
         if !self.history.is_empty() {
+            let r = p.row(30.0);
+            ui.d.text(&plural(list.len(), "record"), r.x + 2.0, r.y + 15.0, 12.5, 400, th.ink, INK2);
             let x = soft_right(ui, r.right(), r.y + 15.0, None, "Clear History", Act::Do(Op::AskClearHistory), "Only the list; your files stay");
             soft_right(ui, x, r.y + 15.0, None, "Export Report", Act::Do(Op::Report), "Save this list as a table");
         }

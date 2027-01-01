@@ -391,6 +391,8 @@ pub struct App {
     pub helpers: (bool, bool),
 }
 
+/// The pointer was used for something else, so no hint comes up before it moves again.
+const NEVER: f64 = f64::INFINITY;
 /// Every QR colour is dark enough to be scanned.
 pub const INKS: [(&str, [u8; 3]); 5] = [("Black", [17, 17, 19]), ("Blue", [26, 72, 190]), ("Green", [10, 102, 60]), ("Red", [176, 24, 30]), ("Violet", [94, 44, 176])];
 pub const EDGES: [u32; 6] = [0, 3840, 2560, 1920, 1280, 800];
@@ -541,7 +543,7 @@ impl App {
     }
     /// Something will happen by itself a little later, without anybody touching anything.
     pub fn waiting(&self) -> bool {
-        self.changed >= 0.0 || self.toast.is_some() || self.typing.is_some() || self.big.as_ref().is_some_and(|b| b.gif.is_some()) || (!self.tip && self.now - self.rest < 0.9)
+        self.changed >= 0.0 || self.toast.is_some() || self.typing.is_some() || self.big.as_ref().is_some_and(|b| b.gif.is_some()) || (!self.tip && (0.0..0.9).contains(&(self.now - self.rest)))
     }
     /// The bar with the button: where a tool does not have a button of its own, and wherever something is being worked on.
     fn has_dock(&self) -> bool {
@@ -1813,7 +1815,7 @@ impl App {
     /// `text` is what the key would write.
     pub fn key(&mut self, key: Press, text: Option<&str>) {
         self.poke();
-        self.rest = self.now;
+        self.rest = NEVER;
         let m = self.mods;
         if self.sheet.is_some() {
             match key {
@@ -2006,7 +2008,7 @@ impl App {
         self.last_click = (if twice { -9.0 } else { self.now }, x, y);
         self.u().held = act;
         self.pressed = act;
-        self.rest = self.now;
+        self.rest = NEVER;
         if !matches!(act, Some(Act::Type(..))) {
             self.end_typing();
         }
@@ -2107,7 +2109,7 @@ impl App {
         let on = self.u().zones.iter().rev().filter(|z| z.r.has(x, y)).find_map(|z| match z.act { Act::Page => Some(true), Act::Wall | Act::CloseMenu => Some(false), _ => None });
         if on == Some(true) {
             self.scroll = (self.scroll + dy).clamp(0.0, self.most);
-            self.rest = self.now;
+            self.rest = NEVER;
             self.poke();
         }
     }

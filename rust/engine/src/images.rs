@@ -1,8 +1,8 @@
 //! Reading, changing and writing pictures.
 
 use crate::files::*;
-use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, RgbImage, RgbaImage, imageops::FilterType};
-use std::io::Cursor;
+use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, RgbImage, RgbaImage, imageops::FilterType, metadata::Orientation};
+use std::io::{Cursor, Read};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -66,7 +66,7 @@ pub fn decode_at(p: &Path, edge: u32) -> Res<DynamicImage> {
     if SYSTEM.contains(&e.as_str()) {
         return through_system(p);
     }
-    own(p).or_else(|e| match e {
+    own(p, true).or_else(|e| match e {
         Some(e) => Err(e),
         // a file whose name says one thing and whose content is another
         None => through_system(p),
@@ -74,7 +74,8 @@ pub fn decode_at(p: &Path, edge: u32) -> Res<DynamicImage> {
 }
 
 /// `None`: this is not a picture we can read, but the system may.
-fn own(p: &Path) -> Result<DynamicImage, Option<String>> {
+/// `turned`: whether what the file says about its orientation is to be followed.
+fn own(p: &Path, turned: bool) -> Result<DynamicImage, Option<String>> {
     let data = std::fs::read(p).map_err(|e| Some(format!("The file could not be read: {e}")))?;
     let kind = image::guess_format(&data).ok().or_else(|| ImageFormat::from_path(p).ok()).ok_or(None)?;
     if pages(&data, kind) > 1 {
@@ -87,7 +88,7 @@ fn own(p: &Path) -> Result<DynamicImage, Option<String>> {
     if w as u64 * h as u64 > MOST {
         return Err(Some("Choose an image up to 100 megapixels.".into()));
     }
-    let turn = d.orientation().ok();
+    let turn = d.orientation().ok().filter(|_| turned);
     let icc = d.icc_profile().ok().flatten();
     let mut img = DynamicImage::from_decoder(d).map_err(|_| Some("This image is damaged.".to_string()))?;
     if let Some(t) = turn {
@@ -157,16 +158,90 @@ fn through_system(p: &Path) -> Res<DynamicImage> {
     if !cfg!(target_os = "macos") {
         let sorry = |_| "This format cannot be read here. On a Mac, macOS helps with it.".to_string();
         let mut c = Command::new(crate::proc::need("ffmpeg")?);
-        c.args(["-nostdin", "-v", "error", "-protocol_whitelist", "file", "-i"]).arg(p).args(["-frames:v", "1", "-y"]).arg(t.path());
+        c.args(["-nostdin", "-v", "error", "-protocol_whitelist", "file"]);
+        // phones keep a photo lying down in many tiles; ffmpeg joins them, but does not always stand it up
+        let turns = turns_of(p);
+        if turns.is_some() {
+            c.arg("-noautorotate");
+        }
+        c.arg("-i").arg(p).args(["-frames:v", "1", "-y"]).arg(t.path());
         crate::proc::run(&mut c, &Default::default()).map_err(|e| sorry(e.text))?;
-        return own(t.path()).map_err(|_| sorry(String::new()));
+        let mut img = own(t.path(), turns.is_none()).map_err(|_| sorry(String::new()))?;
+        for t in turns.into_iter().flatten() {
+            img.apply_orientation(t);
+        }
+        return Ok(img);
     }
     sips(&["-s", "format", "png"], p, t.path()).map_err(|_| "macOS cannot read this image, or it is damaged.".to_string())?;
-    own(t.path()).map_err(|e| e.unwrap_or_else(|| "macOS cannot read this image.".into()))
+    own(t.path(), true).map_err(|e| e.unwrap_or_else(|| "macOS cannot read this image.".into()))
 }
 fn sips(how: &[&str], from: &Path, to: &Path) -> Res<()> {
     let ok = Command::new("/usr/bin/sips").args(how).arg(from).arg("--out").arg(to).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
     if ok.is_ok_and(|s| s.success()) && bytes(to) > 0 { Ok(()) } else { Err("macOS could not convert this image.".into()) }
+}
+
+/// How a HEIC or AVIF photo is to be turned and mirrored, one after the other. `None` when it is another kind of file.
+fn turns_of(p: &Path) -> Option<Vec<Orientation>> {
+    let mut d = vec![];
+    std::fs::File::open(p).ok()?.take(4_000_000).read_to_end(&mut d).ok()?;
+    heif_turns(&d)
+}
+fn heif_turns(d: &[u8]) -> Option<Vec<Orientation>> {
+    /// The boxes that lie one after another in `d`: their names and what is in them.
+    fn boxes(mut d: &[u8]) -> Vec<(&[u8], &[u8])> {
+        let mut out = vec![];
+        while d.len() >= 8 {
+            let mut n = u32::from_be_bytes(d[..4].try_into().unwrap()) as usize;
+            let name = &d[4..8];
+            let mut from = 8;
+            if n == 1 && d.len() >= 16 {
+                (n, from) = (u64::from_be_bytes(d[8..16].try_into().unwrap()).min(usize::MAX as u64) as usize, 16);
+            } else if n == 0 {
+                n = d.len();
+            }
+            if n < from {
+                break;
+            }
+            out.push((name, &d[from.min(d.len())..n.min(d.len())]));
+            d = &d[n.min(d.len())..];
+        }
+        out
+    }
+    fn child<'a>(d: &'a [u8], name: &[u8; 4]) -> Option<&'a [u8]> {
+        boxes(d).into_iter().find(|b| b.0 == name).map(|b| b.1)
+    }
+    if d.get(4..8)? != b"ftyp" {
+        return None;
+    }
+    let meta = child(d, b"meta")?.get(4..)?;
+    let num = |d: &[u8], at: usize, len: usize| -> Option<usize> { Some(d.get(at..at + len)?.iter().fold(0, |v, b| v << 8 | *b as usize)) };
+    let main = child(meta, b"pitm")?;
+    let main = num(main, 4, if main.first()? == &0 { 2 } else { 4 })?;
+    let props = child(meta, b"iprp")?;
+    let list = boxes(child(props, b"ipco")?);
+    let mut out = vec![];
+    for (_, m) in boxes(props).into_iter().filter(|b| b.0 == b"ipma") {
+        let (id_len, each) = (if m.first()? == &0 { 2 } else { 4 }, 1 + (m.get(3)? & 1) as usize);
+        let mut at = 8;
+        for _ in 0..num(m, 4, 4)? {
+            let (id, n) = (num(m, at, id_len)?, num(m, at + id_len, 1)?);
+            at += id_len + 1;
+            if id == main {
+                for i in 0..n {
+                    // the highest bit only says how much it matters
+                    let no = num(m, at + i * each, each)? & ((1 << (each * 8 - 1)) - 1);
+                    match no.checked_sub(1).and_then(|i| list.get(i).copied()) {
+                        // counted against the clock
+                        Some((b"irot", v)) => out.push([Orientation::NoTransforms, Orientation::Rotate270, Orientation::Rotate180, Orientation::Rotate90][(v.first()? & 3) as usize]),
+                        Some((b"imir", v)) => out.push(if v.first()? & 1 == 0 { Orientation::FlipVertical } else { Orientation::FlipHorizontal }),
+                        _ => {}
+                    }
+                }
+            }
+            at += n * each;
+        }
+    }
+    Some(out)
 }
 
 /// The fonts of this computer and Inter, looked for once.
@@ -374,6 +449,34 @@ mod tests {
 
     fn photo(w: u32, h: u32) -> DynamicImage {
         DynamicImage::ImageRgba8(RgbaImage::from_fn(w, h, |x, y| Rgba([(x * 7) as u8, (y * 5) as u8, 90, 255])))
+    }
+
+    #[test]
+    fn phone_photos_stand_up() {
+        let b = |name: &[u8; 4], parts: &[&[u8]]| {
+            let d = parts.concat();
+            [&(d.len() as u32 + 8).to_be_bytes()[..], name, &d].concat()
+        };
+        let file = |irot: u8, imir: Option<u8>| {
+            let mut ipco = vec![b(b"ispe", &[&[0; 12]]), b(b"irot", &[&[irot]])];
+            ipco.extend(imir.map(|m| b(b"imir", &[&[m]])));
+            let of_main: &[u8] = if imir.is_some() { &[0, 7, 3, 1, 0x82, 0x83] } else { &[0, 7, 2, 1, 0x82] };
+            // a tile comes first; it has no turn of its own
+            let ipma = b(b"ipma", &[&[0; 4], &[0, 0, 0, 2], &[0, 1, 1, 1], of_main]);
+            let iprp = b(b"iprp", &[&b(b"ipco", &ipco.iter().map(|v| &v[..]).collect::<Vec<_>>()), &ipma]);
+            [b(b"ftyp", &[b"heic"]), b(b"meta", &[&[0; 4], &b(b"pitm", &[&[0, 0, 0, 0, 0, 7]]), &iprp]), b(b"mdat", &[&[1; 50]])].concat()
+        };
+        assert_eq!(heif_turns(&file(3, None)), Some(vec![Orientation::Rotate90]));
+        assert_eq!(heif_turns(&file(0, Some(1))), Some(vec![Orientation::NoTransforms, Orientation::FlipHorizontal]));
+        assert_eq!(heif_turns(b"not such a file at all"), None);
+        // cut off or damaged anywhere, it is never more than unread
+        let f = file(1, Some(0));
+        for i in 0..f.len() {
+            heif_turns(&f[..i]);
+            let mut g = f.clone();
+            g[i] = 0xff;
+            heif_turns(&g);
+        }
     }
 
     /// What lies hidden in the clear parts must not come out as a dark edge.
