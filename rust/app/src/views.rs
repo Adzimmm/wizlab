@@ -52,7 +52,7 @@ pub fn heading(ui: &mut Ui, p: &mut Pen, name: &str, sub: &str) {
     // where there is no room beside each other, there is below
     let lines = if p.w < 400.0 { ui.wrap(sub, p.w, 13.0, 400) } else { vec![sub.to_string()] };
     let r = p.row(56.0 + 18.0 * (lines.len().max(1) - 1) as f32);
-    ui.d.fit(name, r.x, r.y + 17.0, r.w, 30.0, 700, th.ink, 1.0);
+    squeeze(ui, name, r.x, r.y + 17.0, r.w, 30.0, 700);
     for (i, l) in lines.iter().enumerate() {
         ui.d.fit(l, r.x, r.y + 45.0 + 18.0 * i as f32, r.w, 13.0, 400, th.ink, INK2);
     }
@@ -67,7 +67,8 @@ impl App {
             let nav = h - low - 8.0 - NAV;
             self.g = Geo {
                 rail: rect(8.0, nav, w - 16.0, NAV),
-                top: rect(w - 8.0 - 142.0, top + BAR_MID - 23.0, 142.0, 46.0),
+                // it goes up with the page, or it would lie on what is read
+                top: rect(w - 8.0 - 142.0, top + BAR_MID - 23.0 - self.scroll, 142.0, 46.0),
                 dock: rect(8.0, mix(h + 20.0, nav - 8.0 - DOCK, self.mo.dock.v), w - 16.0, DOCK),
                 page: rect(0.0, top + 48.0, w, h - top - 48.0),
             };
@@ -118,6 +119,12 @@ impl App {
         // the page, whose cards bend the light behind them
         ui.d.stage();
         ui.d.fade = self.mo.page.v.clamp(0.0, 1.0);
+        let small = self.phone();
+        if small {
+            // nothing of it may be seen behind the clock, nor between and below the bars
+            let end = if self.mo.dock.v > 0.5 { self.g.dock } else { self.g.rail };
+            ui.d.clip(rect(0.0, self.edge.0, self.w, end.y + end.h * 0.6 - self.edge.0), 34.0, 14.0);
+        }
         match self.view {
             View::Home => self.draw_home(ui),
             View::Hub => self.draw_hub(ui),
@@ -126,12 +133,15 @@ impl App {
             View::Settings => self.draw_settings(ui),
         }
         ui.d.fade = 1.0;
+        if small {
+            ui.d.unclip();
+        }
         // it melts away before it reaches the upper edge, and the lower one
         let th = ui.th;
-        let a = (self.scroll / 30.0).min(1.0) * 0.9;
-        let x = if self.phone() { 0.0 } else { LEFT - 8.0 };
+        let a = (self.scroll / 30.0).min(1.0) * if small { 0.0 } else { 0.9 };
+        let x = LEFT - 8.0;
         ui.d.fade(x, 0.0, self.w, 54.0 + self.edge.0, th.bg, a, 0.0, true);
-        let a = ((self.most - self.scroll) / 30.0).clamp(0.0, 1.0) * if self.phone() { 1.0 } else { self.mo.dock.v.clamp(0.0, 1.0) } * 0.9;
+        let a = ((self.most - self.scroll) / 30.0).clamp(0.0, 1.0) * if small { 0.0 } else { self.mo.dock.v.clamp(0.0, 1.0) * 0.9 };
         ui.d.fade(x, self.h - 80.0 - self.edge.1, self.w, 80.0 + self.edge.1, th.bg, 0.0, a, true);
 
         // the bars, over the page
@@ -312,7 +322,8 @@ impl App {
         let (s, good) = match &over {
             Some(o) => (if small { o.1.trim_start_matches("Done. ") } else { &o.1 }.to_string(), o.2.is_some()),
             None if t == Tool::Qr => (self.qr.map_or(if small { "No code yet." } else { "Type something to make a code." }, |_| "Ready. PNG, 1200 px.").into(), false),
-            None if t == Tool::Download => (if waiting > 0 { format!("{} ready.", plural(waiting, "link")) } else { "Ready when you are.".into() }, false),
+            None if t == Tool::Download => (if waiting > 0 { format!("{} ready.", plural(waiting, "link")) } else { if small { "No links yet." } else { "Ready when you are." }.into() }, false),
+            None if n == 0 && small => (if t == Tool::Gif || t == Tool::Video { "No video yet." } else { "No files yet." }.into(), false),
             None if n == 0 => (if t == Tool::Rename { "Choose files to begin." } else { "Choose images to begin." }.into(), false),
             None => (format!("{} · {}", plural(n, match t { Tool::Gif | Tool::Video => "video", Tool::Rename => "file", _ => "image" }), files::size(bytes)), false),
         };
@@ -360,10 +371,10 @@ impl App {
         let th = ui.th;
         let op = t.op;
         let bw = op.map_or(0.0, |o| soft_w(ui, false, o.0));
-        let text = ui.d.short(&t.text, (self.w - 120.0 - bw).max(120.0), 13.0, 500).into_owned();
+        let text = ui.d.short(&t.text, (self.w - if self.phone() { 64.0 } else { 120.0 } - bw).max(120.0), 13.0, 500).into_owned();
         let w = ui.d.text.width(&text, 13.0, 500) + 40.0 + if bw > 0.0 { bw + 6.0 } else { 0.0 };
         let mid = self.g.page.x + self.g.page.w / 2.0;
-        let r = rect((mid - w / 2.0).min(self.w - w - 8.0).max(8.0), mix(24.0, 66.0, v), w, 42.0);
+        let r = rect((mid - w / 2.0).min(self.w - w - 8.0).max(8.0), if self.phone() { (if self.mo.dock.to > 0.5 { self.g.dock.y } else { self.g.rail.y }).min(self.h - 16.0) - mix(20.0, 54.0, v) } else { mix(24.0, 66.0, v) }, w, 42.0);
         ui.d.glass(&[Melt { r, round: 21.0, frost: 1.0, tint: [th.panel[0], th.panel[1], th.panel[2], 0.74] }], PANEL, &th, Look { a: v.clamp(0.0, 1.0), ..Default::default() });
         ui.zone(r, Act::Wall, "");
         ui.d.fade = smooth(0.4, 0.95, v);
@@ -461,7 +472,7 @@ impl App {
         let mut p = self.column(1020.0, 26.0);
         let th = ui.th;
         let r = p.row(58.0);
-        ui.d.fit("What are we making today?", r.x, r.y + 16.0, r.w, if self.phone() { 25.0 } else { 28.0 }, 700, th.ink, 1.0);
+        squeeze(ui, "What are we making today?", r.x, r.y + 16.0, r.w, if self.phone() { 25.0 } else { 28.0 }, 700);
         ui.d.fit(if self.phone() { "Choose a tool. Add a file. Get it done." } else { "Drop a file. Choose a tool. Get it done." }, r.x, r.y + 45.0, r.w, 14.0, 400, th.ink, INK2);
         self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| a.drop_area(ui, p, "Drop your files here", "Images · Videos", Icon::Inbox, "Choose files"));
 
@@ -477,8 +488,8 @@ impl App {
             ui.d.ring(c.x, c.y, c.w, c.h, th.accent, 0.5 * hv, 20.0, 1.2);
             tile(ui, c.x + 20.0, c.y + 20.0, 46.0, icon, colours);
             ui.d.icon(Icon::Arrow, c.right() - 28.0, c.y + 42.0, 16.0, th.ink, mix(0.4, 1.0, hv));
-            ui.d.fit(name, c.x + 20.0, c.y + 92.0, w - 36.0, 15.0, 600, th.ink, 1.0);
-            let what = if w < 240.0 { ["Link, WiFi, chat", "Convert, resize…", "Video and sound", "Codes, palettes"][i] } else { what };
+            squeeze(ui, name, c.x + 20.0, c.y + 92.0, w - 34.0, 15.0, 600);
+            let what = if w < 240.0 { ["Link, WiFi, chat", "Convert, resize…", "Video, photos…", "Codes, palettes"][i] } else { what };
             ui.d.fit(what, c.x + 20.0, c.y + 114.0, w - 36.0, 12.0, 400, th.ink, INK2);
             ui.zone(c, act, "");
         }
@@ -599,7 +610,7 @@ impl App {
         self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| {
             let r = p.row(36.0);
             let x = a.popup(ui, r.right(), r.y + 18.0, 180.0, 0, Key::Filter, &[(0, "All results"), (1, "Saved"), (2, "Needs attention")]);
-            a.search(ui, rect(r.x, r.y, x - r.x - 12.0, 36.0), Key::Hist, "Search files and tools…");
+            a.search(ui, rect(r.x, r.y, x - r.x - 12.0, 36.0), Key::Hist, if p.slim() { "Search…" } else { "Search files and tools…" });
         });
         let q = self.fields.get(&(0, Key::Hist)).map_or(String::new(), |f| f.text.trim().to_lowercase());
         let list: Vec<usize> = self.history.iter().enumerate().filter(|(_, e)| match self.filter { 1 => e.to.is_some(), 2 => e.to.is_none(), _ => true }).filter(|(_, e)| q.is_empty() || [e.tool.as_str(), &e.from, &e.note].iter().any(|s| s.to_lowercase().contains(&q)) || e.to.as_ref().is_some_and(|p| files::name(p).to_lowercase().contains(&q))).map(|(i, _)| i).collect();

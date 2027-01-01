@@ -3437,7 +3437,7 @@ dependencies = [
 
 [[package]]
 name = "wizlab"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "arboard",
  "bytemuck",
@@ -3461,7 +3461,7 @@ dependencies = [
 
 [[package]]
 name = "wizlab-android"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "bytemuck",
  "dirs",
@@ -3479,7 +3479,7 @@ dependencies = [
 
 [[package]]
 name = "wizlab-engine"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "image",
  "libc",

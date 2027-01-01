@@ -555,6 +555,7 @@ impl ApplicationHandler<Event> for Shell {
             if l.gpu.is_none() {
                 l.hidden = false;
                 l.renew();
+                l.app.greet(); // a phone keeps the app for days, so this is the start of it
                 l.app.poke();
                 l.window.request_redraw();
             }

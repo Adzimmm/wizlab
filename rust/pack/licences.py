@@ -57,11 +57,15 @@ if PHONE:
     with open(os.path.join(ROOT, "pack/android/GPL-3.txt"), encoding="utf8") as o:
         print("\n" + "=" * 78 + "\nThe helpers\n" + "=" * 78 + """
 
-WizLab starts these programs; they are not part of it. They are the ones that youtubedl-android publishes, unchanged.
+WizLab starts these programs; they are not part of it. They are unchanged: yt-dlp and gallery-dl from their makers, the others as youtubedl-android publishes them.
 FFmpeg (ffmpeg, ffprobe and their libraries): GPL version 3, text below. Source: https://github.com/FFmpeg/FFmpeg
 yt-dlp: The Unlicense, with parts under other licences. Source: https://github.com/yt-dlp/yt-dlp
+gallery-dl: GPL version 2, text at the end. Source: https://codeberg.org/mikf/gallery-dl
+With it: requests (Apache License 2.0), urllib3 and charset-normalizer (MIT), idna (BSD 3-Clause), certifi (MPL 2.0). Source of all: https://pypi.org
 Python: PSF License, https://docs.python.org/3/license.html
 QuickJS: MIT, https://github.com/quickjs-ng/quickjs
 How they were built for Android: https://github.com/JunkFood02/youtubedl-android (GPL version 3), from the packages of https://github.com/termux/termux-packages
 """)
         print(o.read().strip())
+    with open(os.path.join(ROOT, "pack/android/GPL-2.txt"), encoding="utf8") as o:
+        print("\n" + "=" * 78 + "\ngallery-dl\n" + "=" * 78 + "\n\n" + o.read().strip())

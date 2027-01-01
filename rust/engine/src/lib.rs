@@ -13,6 +13,7 @@ pub mod proc;
 pub mod qr;
 pub mod recipe;
 pub mod threads;
+pub mod gallery;
 pub mod update;
 pub mod video;
 pub mod watch;

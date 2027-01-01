@@ -759,9 +759,9 @@ impl App {
             let w = soft_w(ui, true, "Paste");
             let x = r.right() - w;
             chip(ui, rect(x, r.y + 3.0, w, 36.0), Some(Icon::Paste), "Paste", Act::Do(Op::Paste), "", false);
-            a.input_at(ui, rect(r.x, r.y, x - r.x - 10.0, 42.0), 0, Key::Links, "Paste a link, or many at once…", "");
+            a.input_at(ui, rect(r.x, r.y, x - r.x - 10.0, 42.0), 0, Key::Links, if p.slim() { "Paste links here…" } else { "Paste a link, or many at once…" }, "");
             p.near(10.0);
-            small(ui, p, "Works with public videos. Protected (DRM) videos and ones that need an account cannot be downloaded. Save only what you may use.");
+            small(ui, p, "Works with public videos, sound, photos and GIFs; photos are saved just as they are. What is protected (DRM) or needs an account cannot be downloaded. Save only what you may use.");
             a.queue(ui, p);
             line(ui, p);
             title(ui, p, "Choose your format");
@@ -782,7 +782,7 @@ impl App {
                 a.pick_row(ui, p, "Subtitles", 0, Key::Subs, &[(0, "Off"), (1, "Malay"), (2, "English"), (3, "Malay and English")]);
             }
             p.near(14.0);
-            a.toggle(ui, p, 0, Key::Playlist, "Download every video of a playlist or post");
+            a.toggle(ui, p, 0, Key::Playlist, if p.slim() { "Every video of a playlist" } else { "Download every video of a playlist or post" });
             p.near(12.0);
             a.toggle(ui, p, 0, Key::Part, "Download only a part");
             if a.set.how.part.is_some() {
@@ -899,7 +899,8 @@ impl App {
         ui.d.icon(if sound { Icon::Wave } else { Icon::PlayBox }, r.x + 32.0, cy, 27.0, th.accent, 1.0);
         ui.d.text(if sound { "Audio" } else { "Video" }, r.x + 56.0, cy - 9.0, 14.0, 600, th.ink, 1.0);
         let k = if sound { self.set.kinds.1 } else { self.set.kinds.0 };
-        ui.d.fit(k.about(), r.x + 56.0, cy + 10.0, x - r.x - 64.0, 11.5, 400, th.ink, INK2);
+        let about = if r.w < 330.0 { match k { download::Kind::Mp4 => "For all", download::Kind::Mov => "For Apple", download::Kind::Mkv => "Best", download::Kind::Mp3 => "Small", download::Kind::Wav => "For editing" } } else { k.about() };
+        ui.d.fit(about, r.x + 56.0, cy + 10.0, x - r.x - 64.0, 11.5, 400, th.ink, INK2);
     }
 
     /* ───────── QR Maker ───────── */

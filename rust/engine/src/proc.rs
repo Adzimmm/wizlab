@@ -50,9 +50,34 @@ pub fn need(name: &str) -> Res<PathBuf> {
     })
 }
 
+/// yt-dlp, like gallery-dl, is one file with all its parts packed inside, which Python would have to read and translate anew at every start.
+/// Laid out in a folder it is translated only once. Gives that folder.
+#[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+fn unpacked(py: &std::path::Path, at: &std::path::Path) -> Option<PathBuf> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().ok()?;
+    let at = at.canonicalize().ok()?;
+    let m = at.metadata().ok()?;
+    let all = at.parent()?.join(format!("{}.d", at.file_name()?.to_string_lossy()));
+    let to = all.join(format!("{}-{}", m.len(), m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis()));
+    if to.join("__main__.py").is_file() {
+        return Some(to);
+    }
+    std::fs::create_dir_all(&all).ok()?;
+    let new = tempfile::Builder::new().prefix(".new-").tempdir_in(&all).ok()?;
+    let dir = new.path().join("d");
+    run(Command::new(py).args(["-m", "zipfile", "-e"]).arg(&at).arg(&dir), &Halt::default()).ok()?;
+    std::fs::rename(&dir, &to).ok()?;
+    // an older one may still be at work; it goes the next time
+    let old = |p: &PathBuf| p.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|t| t.as_secs() > 86400);
+    std::fs::read_dir(&all).ok()?.flatten().map(|e| e.path()).filter(|p| *p != to && old(p)).for_each(|p| drop(std::fs::remove_dir_all(p)));
+    Some(to)
+}
+
 /// How yt-dlp is started. On Android it is a script, and Python comes with the app.
 pub fn yt_dlp(at: &std::path::Path) -> Command {
     if cfg!(target_os = "android") && let Some(py) = tool("python") {
+        let at = unpacked(&py, at).unwrap_or(at.to_path_buf());
         let mut c = Command::new(py);
         c.arg(at);
         return c;
@@ -188,5 +213,20 @@ mod tests {
         let t = std::time::Instant::now();
         assert!(follow(&mut sh("sleep 30 & sleep 30"), &halt, |_| {}).err().unwrap().halted);
         assert!(t.elapsed().as_secs() < 3);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_program_of_python_is_laid_out_once() {
+        let d = tempfile::tempdir().unwrap();
+        let at = d.path().join("yt-dlp");
+        std::fs::write(d.path().join("__main__.py"), "print(7)").unwrap();
+        assert!(Command::new("python3").current_dir(d.path()).args(["-m", "zipfile", "-c", "yt-dlp", "__main__.py"]).status().unwrap().success());
+        let py = std::path::Path::new("python3");
+        let to = unpacked(py, &at).unwrap();
+        assert!(to.starts_with(d.path().canonicalize().unwrap().join("yt-dlp.d")) && unpacked(py, &at).unwrap() == to);
+        assert_eq!(run(Command::new(py).arg(&to), &Halt::default()).ok().unwrap(), b"7\n");
+        std::fs::write(&at, "no zip").unwrap();
+        assert!(unpacked(py, &at).is_none());
     }
 }

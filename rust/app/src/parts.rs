@@ -83,6 +83,11 @@ pub fn tick(ui: &mut Ui, x: f32, y: f32, size: f32, on: bool, c: Rgb) {
         ui.d.ring(x - size / 2.0, y - size / 2.0, size, size, th.ink, 0.32, size / 2.0, 1.4);
     }
 }
+/// Like `fit`, but the letters get smaller before any are left out.
+pub fn squeeze(ui: &mut Ui, s: &str, x: f32, y: f32, max: f32, size: f32, wt: u16) {
+    let size = (size * max / ui.d.text.width(s, size, wt).max(1.0)).clamp(size * 0.78, size);
+    ui.d.fit(s, x, y, max + 1.0, size, wt, ui.th.ink, 1.0);
+}
 pub fn title(ui: &mut Ui, p: &mut Pen, s: &str) {
     let r = p.row(18.0);
     ui.d.fit(s, r.x, r.y + 9.0, r.w, 14.0, 600, ui.th.ink, 1.0);
@@ -99,9 +104,12 @@ pub fn small(ui: &mut Ui, p: &mut Pen, s: &str) {
 }
 /// The same with an icon before it.
 pub fn signed(ui: &mut Ui, p: &mut Pen, icon: Icon, s: &str) {
-    let r = p.row(18.0);
+    let lines = if p.slim() { ui.wrap(s, p.w - 20.0, 11.5, 400) } else { vec![s.to_string()] };
+    let r = p.row(18.0 * lines.len().max(1) as f32);
     ui.d.icon(icon, r.x + 7.0, r.y + 9.0, 15.0, ui.th.ink, INK2);
-    ui.d.fit(s, r.x + 20.0, r.y + 9.0, r.w - 20.0, 11.5, 400, ui.th.ink, INK2);
+    for (i, l) in lines.iter().enumerate() {
+        ui.d.fit(l, r.x + 20.0, r.y + 9.0 + 18.0 * i as f32, r.w - 20.0, 11.5, 400, ui.th.ink, INK2);
+    }
 }
 pub fn line(ui: &mut Ui, p: &mut Pen) {
     let r = p.row(1.0);
@@ -277,11 +285,20 @@ impl App {
     /// The same, where another number can be typed too.
     #[allow(clippy::too_many_arguments)]
     pub fn pick_or_type(&mut self, ui: &mut Ui, p: &mut Pen, name: &str, st: u8, k: Key, names: Names, typed: Key, hint: &str, unit: &str) {
+        // where the three have no room beside each other, the name goes over the other two
+        let over = p.w < 310.0;
+        if over {
+            let r = p.row(18.0);
+            ui.d.text(name, r.x, r.y + 9.0, 13.0, 400, ui.th.ink, 1.0);
+            p.near(8.0);
+        }
         let r = p.row(30.0);
-        let x = self.popup(ui, r.right(), r.y + 15.0, r.w * 0.4, st, k, names);
-        let w = if p.slim() { 74.0 } else { 104.0 };
+        let x = self.popup(ui, r.right(), r.y + 15.0, r.w * if over { 0.55 } else { 0.4 }, st, k, names);
+        let w = if over { x - r.x - 8.0 } else if p.slim() { 74.0 } else { 104.0 };
         self.input_at(ui, rect(x - w - 8.0, r.y, w, 30.0), st, typed, hint, unit);
-        ui.d.fit(name, r.x, r.y + 15.0, x - w - r.x - 18.0, 13.0, 400, ui.th.ink, 1.0);
+        if !over {
+            ui.d.fit(name, r.x, r.y + 15.0, x - w - r.x - 18.0, 13.0, 400, ui.th.ink, 1.0);
+        }
     }
     /// One of a few, side by side on one track. Returns false when they do not fit.
     pub fn segments(&mut self, ui: &mut Ui, r: Rect, st: u8, k: Key, names: Names) {
@@ -474,7 +491,7 @@ impl App {
             ui.d.icon(Icon::Folder, r.x + 8.0, r.y + 9.0, 16.0, th.ink, 1.0);
             ui.d.text("Save to", r.x + 23.0, r.y + 9.0, 13.0, 600, th.ink, 1.0);
             p.near(8.0);
-            let n = short_path(ui, &n, r.w, 11.5);
+            let n = short_path(ui, &n, r.w - 4.0, 12.5);
             small(ui, p, &n);
             if cfg!(target_os = "android") {
                 return; // the one folder that every app on a phone may show

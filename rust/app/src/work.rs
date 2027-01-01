@@ -228,7 +228,7 @@ impl Crew {
             std::thread::spawn(move || {
                 loop {
                     let Some((id, url)) = list.lock().ok().and_then(|mut l| l.pop_front()) else { return };
-                    c.say(News::Peek(id, guard(|| download::peek(&url, &Halt::default()))));
+                    c.say(News::Peek(id, guard(|| download::peek(&url, &Halt::default(), |p| c.say(News::Peek(id, Ok(p)))))));
                 }
             });
         }
@@ -250,6 +250,10 @@ impl Crew {
                 }
             });
         }
+    }
+    /// Lets yt-dlp start once for nothing, so that the first link does not wait for what only happens then.
+    pub fn warm(&self) {
+        std::thread::spawn(|| wizlab_engine::proc::tool("yt-dlp").and_then(|p| wizlab_engine::helper::version(&p, &Halt::default())));
     }
     pub fn check(&self, asked: bool) {
         let c = self.clone();

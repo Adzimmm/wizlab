@@ -823,7 +823,13 @@ impl App {
                     if l.title.is_empty() {
                         l.title = p.title;
                     }
-                    (l.long, l.img, l.tex) = (p.long, p.still, tex);
+                    // the title comes first from some sites, and the rest later
+                    if !p.long.is_empty() {
+                        l.long = p.long;
+                    }
+                    if tex.is_some() {
+                        (l.img, l.tex) = (p.still, tex);
+                    }
                 }
             }
             News::LinkDone(id, r) => {
@@ -2160,6 +2166,7 @@ impl App {
     #[allow(dead_code)]
     pub fn tools_ready(&mut self) {
         self.helpers = helpers();
+        self.crew.warm();
         self.keep_helper();
     }
     /// Writes down what has to last.

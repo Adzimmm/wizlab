@@ -8,7 +8,7 @@ WizLab is a desktop toolbox by Adzim. It has PDF tools, image tools, Video to GI
 | App | Folder | Version | Stack |
 |---|---|---|---|
 | WizLab Mac | `mac/` | 2.4.19 (CFBundleVersion 40) | Swift + SwiftUI, PDFKit, PDFium via `PDFiumBridge.c`, ImageIO, AVFoundation, Vision |
-| WizLab (new) | `rust/` | 0.7.0 | Rust, one program for Mac, Windows and Android: wgpu + winit, the glass renderer of the owner's BeatAI, ffmpeg and yt-dlp as helpers |
+| WizLab (new) | `rust/` | 0.7.1 | Rust, one program for Mac, Windows and Android: wgpu + winit, the glass renderer of the owner's BeatAI, ffmpeg, yt-dlp and gallery-dl as helpers |
 
 There was a third, the old WizLab Windows 1.3.2 (`windows/`, Electron). The owner had it removed on 1 January 2027. Its source is in the git history before that day, and its installer stays on the Releases page.
 

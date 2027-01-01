@@ -11,7 +11,7 @@ Image, video, download and QR tools for macOS, Windows and Android, arranged lik
 ## What it does
 - **Images:** convert, compress, fit under a size such as 500 KB, sizes for Instagram, TikTok, Shopee and YouTube, watermark with words or a logo, resize, crop, rotate and flip, split into slides, remove private data, rename many files.
 - **Video:** GIF from a part of a video; cut, and compress under a size such as 16 MB.
-- **Media Downloader:** many links at once, each with its title and picture, playlists, resolution, subtitles, only a part. It runs yt-dlp, and reads Threads itself.
+- **Media Downloader:** many links at once, each with its title and picture, playlists, resolution, subtitles, only a part. It runs yt-dlp for video and sound and gallery-dl for photos, and reads Threads itself.
 - **QR Maker:** link, WiFi or WhatsApp, with a logo. Every code is read back before it is shown.
 - **Color Studio:** ColorStudio without its gradients. A color by its code, its name, a wheel, sliders or inks, with all its codes; tints, shades, tones and harmonies; contrast of a pair, adjusted until it can be read; colors and a palette from a picture; 2,240 names by family; and all of it as CSS, Tailwind or JSON.
 
@@ -31,7 +31,7 @@ pack/make_mac.sh                     # on a Mac: app, disk image, and the zip fo
 pack/make_windows.sh                 # on a Mac or Linux: the Windows installer
 pack/make_android.sh                 # on a Mac or Linux: the Android app
 ```
-- Mac: Xcode command line tools and Rust. At runtime `brew install ffmpeg`; yt-dlp is fetched by WizLab itself into its settings folder.
+- Mac: Xcode command line tools and Rust. At runtime `brew install ffmpeg`, and `brew install gallery-dl` for photos from links; yt-dlp is fetched by WizLab itself into its settings folder.
 - Windows installer: `brew install zig makensis` and `rustup target add x86_64-pc-windows-gnullvm`. ffmpeg and yt-dlp are fetched from their makers' releases, checked, and put into the installer.
 - Android: a JDK (17 or newer), `pip3 install pillow`, and from Android Studio › SDK Manager the build-tools, a platform (35 or newer) and an NDK (28 or newer); `ANDROID_HOME` says where they are if not in `~/Library/Android/sdk`. Python, yt-dlp, ffmpeg and QuickJS come from the project youtubedl-android, are checked, and are put into the APK.
 - The icons come from `app/assets/flask.svg`: `cargo run -p wizlab-engine --example icons -- app/assets/flask.svg pack/icon`

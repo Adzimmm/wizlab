@@ -542,6 +542,7 @@ impl App {
         });
         under(&mut s, &q);
         self.card(ui, &mut s, 22.0, 15.0, |a, ui, p| a.adjust_card(ui, p));
+        under(&mut q, &s); // one column: this goes after both
         self.card(ui, &mut q, 22.0, 14.0, |a, ui, p| {
             let r = p.row(24.0);
             ui.d.text("Contrast", r.x, r.y + 12.0, 14.0, 600, ui.th.ink, 1.0);

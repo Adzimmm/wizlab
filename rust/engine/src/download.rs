@@ -2,10 +2,14 @@
 
 use crate::files::*;
 use crate::proc::{yt_dlp, Halt, follow, need, paths, run};
-use crate::threads;
+use crate::{gallery, threads};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use serde_json::Value;
 use std::process::Command;
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::{Arc, Mutex, TryLockError};
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Kind {
@@ -113,52 +117,142 @@ pub struct Peek {
     pub long: String,
     pub still: Option<image::DynamicImage>,
 }
-pub fn peek(url: &str, halt: &Halt) -> Res<Peek> {
-    let (title, still, long) = if threads::is(url) {
+/// `soon` gets the title and the picture if the site gives them away before yt-dlp is done.
+pub fn peek(url: &str, halt: &Halt, soon: impl Fn(Peek) + Sync) -> Res<Peek> {
+    if threads::is(url) {
         let p = threads::open(url, halt).map_err(|e| sorry(&e))?;
-        (p.title, p.still.unwrap_or_default(), String::new())
-    } else {
-        let o = run(yt_dlp(&need("yt-dlp")?).env("PATH", paths()).args(["--ignore-config", "--no-warnings", "--color", "never", "--no-playlist", "--playlist-items", "1", "--skip-download", "--socket-timeout", "20", "--print", "%(title)s\n%(thumbnail|)s\n%(duration_string|)s", "--", url]), halt).map_err(|e| sorry(&e.last()))?;
-        let o = String::from_utf8_lossy(&o).into_owned();
-        let mut l = o.lines().map(|l| l.trim().to_string());
-        let (title, still, long) = (l.next().unwrap_or_default(), l.next().unwrap_or_default(), l.next().unwrap_or_default());
+        return Ok(Peek { title: p.title, long: String::new(), still: picture(&p.still.unwrap_or_default(), halt) });
+    }
+    std::thread::scope(|s| {
+        s.spawn(|| quick(url, halt).map(&soon));
+        let (title, still, long) = {
+            let slot = slot(url);
+            let mut slot = slot.lock().map_err(|_| "No video")?;
+            let o = run(yt_dlp(&need("yt-dlp")?).env("PATH", paths()).args(["--ignore-config", "--no-warnings", "--color", "never", "--no-playlist", "--playlist-items", "1", "--socket-timeout", "20", "-J"]).args(puzzle()).args(["--", url]), halt).map_err(|e| sorry(&e.last()));
+            let o = match o {
+                Ok(o) => o,
+                Err(e) => {
+                    if e == NONE {
+                        *slot = Some((Instant::now(), String::new()));
+                    }
+                    drop(slot);
+                    let (title, still) = gallery::peek(url, halt).ok_or(e)?;
+                    return Ok(Peek { title, long: String::new(), still: picture(&still, halt) });
+                }
+            };
+            let v: Value = serde_json::from_slice(&o).map_err(|_| sorry("No video"))?;
+            let many = v["entries"].is_array();
+            let v = if many { &v["entries"][0] } else { &v };
+            let t = |k: &str| v[k].as_str().unwrap_or("").to_string();
+            let r = (t("title"), t("thumbnail"), t("duration_string"));
+            if v["formats"].is_array() {
+                *slot = Some((Instant::now(), v.to_string()));
+            }
+            r
+        };
         // less than a minute comes as bare seconds
-        (title, still, if long.len() < 3 && !long.is_empty() { format!("0:{long:0>2}") } else { long })
+        let long = if long.len() < 3 && !long.is_empty() { format!("0:{long:0>2}") } else { long };
+        Ok(Peek { title, long, still: picture(&still, halt) })
+    })
+}
+/// What yt-dlp found out about a link, and nothing when there is no video. The download that follows need not look at the page again.
+type Slot = Arc<Mutex<Option<(Instant, String)>>>;
+fn slot(url: &str) -> Slot {
+    static ALL: Mutex<Vec<(String, Slot)>> = Mutex::new(vec![]);
+    let Ok(mut all) = ALL.lock() else { return Slot::default() };
+    if let Some(s) = all.iter().find(|s| s.0 == url) {
+        return s.1.clone();
+    }
+    if all.len() > 30 {
+        all.remove(0);
+    }
+    all.push((url.into(), Slot::default()));
+    all.last().unwrap().1.clone()
+}
+/// Waits for a look at the same link that goes on right now. The addresses inside do not last, so old ones do not count.
+fn known(url: &str, video: bool, halt: &Halt) -> Option<String> {
+    let slot = slot(url);
+    loop {
+        match slot.try_lock() {
+            Ok(s) if s.as_ref().is_some_and(|s| s.1.is_empty() == video) => return None,
+            Ok(mut s) => return s.take().filter(|s| s.0.elapsed() < Duration::from_secs(600)).map(|s| s.1),
+            Err(TryLockError::WouldBlock) if !halt.load(Relaxed) => std::thread::sleep(Duration::from_millis(50)),
+            Err(_) => return None,
+        }
+    }
+}
+/// Some sites tell the title of a video without any work.
+fn quick(url: &str, halt: &Halt) -> Option<Peek> {
+    let host = url.split_once("://")?.1.split(['/', '?', '#']).next()?.to_lowercase();
+    let ask = match host.trim_start_matches("www.").trim_start_matches("m.") {
+        "youtube.com" | "youtu.be" | "music.youtube.com" => "https://www.youtube.com/oembed?format=json&url=",
+        "tiktok.com" => "https://www.tiktok.com/oembed?url=",
+        _ => return None,
     };
-    Ok(Peek { title, long, still: picture(&still, halt) })
+    let enc: String = url.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let v: Value = serde_json::from_slice(&page(&format!("{ask}{enc}"), 10, halt).ok()?).ok()?;
+    Some(Peek { title: v["title"].as_str().filter(|t| !t.is_empty())?.into(), long: String::new(), still: picture(v["thumbnail_url"].as_str().unwrap_or(""), halt) })
+}
+/// YouTube asks a small puzzle in JavaScript; a phone has nothing of its own that solves it.
+fn puzzle() -> Vec<String> {
+    if cfg!(target_os = "android") && let Some(js) = crate::proc::tool("qjs") { vec!["--js-runtimes".into(), format!("quickjs:{}", js.display())] } else { vec![] }
+}
+/// Reads something small from the net.
+pub(crate) fn page(url: &str, secs: u64, halt: &Halt) -> Res<Vec<u8>> {
+    #[cfg(target_os = "android")]
+    {
+        let mut d = vec![];
+        crate::net::get(url, "Mozilla/5.0", &[], secs, 15_000_000, halt, &mut d)?;
+        Ok(d)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let curl = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
+        run(Command::new(curl).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", &secs.to_string(), "--max-filesize", "15000000", "-A", "Mozilla/5.0", "--", url]), halt).map_err(|e| if e.halted { e.text } else { e.last() })
+    }
 }
 fn picture(url: &str, halt: &Halt) -> Option<image::DynamicImage> {
     if !url.starts_with("https://") {
         return None;
     }
-    #[cfg(target_os = "android")]
-    let d = {
-        let mut d = vec![];
-        crate::net::get(url, "Mozilla/5.0", &[], 30, 15_000_000, halt, &mut d).ok()?;
-        d
-    };
-    #[cfg(not(target_os = "android"))]
-    let d = {
-        let curl = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
-        run(Command::new(curl).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "30", "--max-filesize", "15000000", "-A", "Mozilla/5.0", "--", url]), halt).ok()?
-    };
+    let d = page(url, 30, halt).ok()?;
     Some(crate::images::shrink(image::load_from_memory(&d).ok()?, 360))
 }
 
 pub fn fetch(url: &str, h: &How, save: &Policy, halt: &Halt, mut tell: impl FnMut(News)) -> Res<Vec<PathBuf>> {
+    let pictures = !h.kind.sound() && !threads::is(url) && known(url, false, halt).is_some();
+    let e = match if pictures { Err(NONE.into()) } else { videos(url, h, save, halt, &mut tell) } {
+        Err(e) if e == NONE && h.kind.sound() => return Err("There is no sound at this link. Choose Video to save its pictures.".into()),
+        Err(e) if !h.kind.sound() && e != crate::proc::HALTED => e,
+        r => return r,
+    };
+    // where there is no video, there may be pictures
+    let words = e.to_lowercase();
+    if ["drm", "install", "missing", "unpack", "output folder", "connection failed"].iter().any(|w| words.contains(w)) {
+        return Err(e);
+    }
+    tell(News::Busy("Looking for pictures…"));
+    match gallery::fetch(url, h.playlist, save, halt, |p| tell(News::Saved(p.into()))) {
+        Some(Err(g)) if g == crate::proc::HALTED => Err(g),
+        Some(Err(g)) if e == NONE => Err(sorry(&g)),
+        Some(Ok(v)) => Ok(v),
+        _ => Err(e),
+    }
+}
+fn videos(url: &str, h: &How, save: &Policy, halt: &Halt, mut tell: impl FnMut(News)) -> Res<Vec<PathBuf>> {
     if !threads::is(url) {
         return one(url, None, h, save, halt, &mut tell);
     }
-    // yt-dlp does not know Threads, so the videos are looked up first
-    let post = threads::open(url, halt).map_err(|e| sorry(&e))?;
-    tell(News::Title(post.title.clone()));
-    let n = if h.playlist { post.videos.len() } else { 1 };
+    // yt-dlp does not know this site
+    let threads::Post { title, code, videos, .. } = threads::open(url, halt).map_err(|e| sorry(&e))?;
+    tell(News::Title(title.clone()));
+    let n = if h.playlist { videos.len() } else { 1 };
     let (mut done, mut bad) = (vec![], None);
-    for (i, v) in post.videos.iter().take(n).enumerate() {
+    for (i, v) in videos.iter().take(n).enumerate() {
         if n > 1 {
             tell(News::Place(i as u32 + 1, n as u32));
         }
-        let name = named(&post.title, &if n > 1 { format!("{} {}", post.code, i + 1) } else { post.code.clone() });
+        let name = named(&title, &if n > 1 { format!("{code} {}", i + 1) } else { code.clone() });
         match one(v, Some(&name), h, save, halt, &mut tell) {
             Ok(f) => done.extend(f),
             Err(e) if e == crate::proc::HALTED => return Err(e),
@@ -198,7 +292,7 @@ fn one(url: &str, name: Option<&str>, h: &How, save: &Policy, halt: &Halt, tell:
     }
 }
 
-fn args(url: &str, name: Option<&str>, h: &How, stage: &Path, ffmpeg: &Path) -> Vec<String> {
+fn args(url: Result<&str, &Path>, name: Option<&str>, h: &How, stage: &Path, ffmpeg: &Path) -> Vec<String> {
     let mut a: Vec<String> = ["--ignore-config", "--newline", "--color", "never", "--no-simulate", "--progress", "--no-mtime", "--windows-filenames", "--socket-timeout", "25", "--retries", "3", "--fragment-retries", "3",
         "--progress-template", "download:@P %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s",
         "--print", "before_dl:@T %(playlist_index|0)s %(n_entries|0)s %(title)s", "--print", "after_move:@F %(filepath)s"].map(String::from).into();
@@ -222,11 +316,12 @@ fn args(url: &str, name: Option<&str>, h: &How, stage: &Path, ffmpeg: &Path) -> 
     if let Some((from, to)) = h.part {
         add(&["--download-sections", &format!("*{from}-{to}"), "--force-keyframes-at-cuts"]);
     }
-    // YouTube asks a small puzzle in JavaScript; a phone has nothing of its own that solves it
-    if cfg!(target_os = "android") && let Some(js) = crate::proc::tool("qjs") {
-        add(&["--js-runtimes", &format!("quickjs:{}", js.display())]);
+    match url {
+        Ok(url) => add(&["--", url]),
+        // or what was found out about it before
+        Err(file) => add(&["--load-info-json", &file.to_string_lossy()]),
     }
-    add(&["--", url]);
+    a.splice(0..0, puzzle());
     a
 }
 
@@ -237,7 +332,11 @@ fn once(url: &str, name: Option<&str>, h: &How, save: &Policy, halt: &Halt, tell
     // finished files move into the folder; what was cancelled disappears with this one
     let stage = tempfile::Builder::new().prefix(".wizlab-").tempdir_in(save.desk()).map_err(|e| fail(format!("The output folder cannot be written to: {e}")))?;
     let (mut done, mut wrong) = (vec![], None);
-    let r = follow(yt_dlp(&yt).env("PATH", paths()).args(args(url, name, h, stage.path(), &ffmpeg)), halt, |l| {
+    let info = if h.playlist || name.is_some() { None } else { known(url, true, halt) };
+    let file = stage.path().join("info.json");
+    let info = info.is_some_and(|i| std::fs::write(&file, i).is_ok());
+    let from = if info { Err(file.as_path()) } else { Ok(url) };
+    let r = follow(yt_dlp(&yt).env("PATH", paths()).args(args(from, name, h, stage.path(), &ffmpeg)), halt, |l| {
         if let Some(p) = l.strip_prefix("@P ") {
             let n: Vec<Option<f64>> = p.split(' ').map(|v| v.parse().ok()).collect();
             if let [Some(got), a, b] = n[..] && let Some(all) = a.or(b).filter(|a| *a > 0.0) {
@@ -265,6 +364,10 @@ fn once(url: &str, name: Option<&str>, h: &How, save: &Policy, halt: &Halt, tell
             }
         }
     });
+    if info && done.is_empty() && wrong.is_none() && !halt.load(Relaxed) {
+        // the site may have changed its mind since: look again
+        return once(url, name, h, save, halt, tell);
+    }
     match (r, wrong) {
         (Ok(()), None) if !done.is_empty() => Ok(done),
         (Ok(()), None) => Err(fail("Unsupported URL".into())),
@@ -322,6 +425,7 @@ fn finish(f: &Path, kind: Kind, save: &Policy, halt: &Halt) -> Res<Vec<PathBuf>>
     Ok(all)
 }
 
+const NONE: &str = "No video or picture was found at this link. Open the post itself and copy that link.";
 /// Says what went wrong in plain words.
 fn sorry(e: &str) -> String {
     let v = e.to_lowercase();
@@ -330,14 +434,14 @@ fn sorry(e: &str) -> String {
         return e.into();
     } else if any(&["drm"]) {
         "This video is protected (DRM) and cannot be downloaded."
-    } else if any(&["unsupported url", "no video", "no formats found", "no media found"]) {
-        "No video was found at this link. Open the page of the video itself and copy that link."
+    } else if any(&["unsupported url", "no video", "no formats found", "no media found", "no results"]) {
+        NONE
     } else if any(&["login", "log in", "sign in", "private", "cookies", "friends only", "members-only", "authentication"]) {
-        "This video needs an account. Only public videos can be downloaded."
+        "This needs an account. Only public posts can be downloaded."
     } else if any(&["403", "429", "blocked", "captcha", "challenge", "not a bot"]) {
         "The site refused this download. Try again later, or update yt-dlp."
     } else if any(&["unavailable", "not available", "removed", "404", "not found", "suspended"]) {
-        "This video is gone, or not shown in your country."
+        "This post is gone, or not shown in your country."
     } else if any(&["timed out", "resolve", "network", "connection", "proxy", "tunnel"]) {
         "The connection failed. Check your internet and try again."
     } else {
@@ -370,7 +474,7 @@ mod tests {
 
     #[test]
     fn what_yt_dlp_is_told() {
-        let a = |h: How| args("https://x.com/1", None, &h, Path::new("/s"), Path::new("/b/ffmpeg")).join(" ");
+        let a = |h: How| args(Ok("https://x.com/1"), None, &h, Path::new("/s"), Path::new("/b/ffmpeg")).join(" ");
         let s = a(How::default());
         assert!(s.contains("--no-playlist --playlist-items 1") && s.ends_with("-- https://x.com/1") && !s.contains("--write-subs"));
         let s = a(How { lines: 720, subs: "ms,en".into(), playlist: true, part: Some((5.0, 9.5)), ..Default::default() });
@@ -384,7 +488,7 @@ mod tests {
     fn names_of_posts() {
         assert_eq!(named("Jom 50% off / raya?", "AbC"), "Jom 50% off - raya- [AbC]");
         assert!(named(&"é".repeat(99), "x").len() <= 84);
-        assert!(args("https://a.b/c.mp4", Some("50% off [x]"), &How::default(), Path::new("/s"), Path::new("/b/ffmpeg")).contains(&"50%% off [x].%(ext)s".to_string()));
+        assert!(args(Ok("https://a.b/c.mp4"), Some("50% off [x]"), &How::default(), Path::new("/s"), Path::new("/b/ffmpeg")).contains(&"50%% off [x].%(ext)s".to_string()));
     }
 
     /// Public posts that are really out there: `cargo test -- --ignored real_posts`. They may be deleted some day.
@@ -404,7 +508,7 @@ mod tests {
         assert!(get("https://www.threads.com/@nba/post/DhpBD69ueI5", false).unwrap_err().contains("No video"));
         assert!(get("https://www.threads.com/@nba/post/DhpBD69uAAA", false).unwrap_err().contains("gone"));
         for u in ["https://www.threads.com/@nba/post/Dho73cOFkYy", "https://x.com/UltimaShadowX/status/1577719286659006464", "https://www.youtube.com/watch?v=jNQXAC9IVRw"] {
-            let p = peek(u, &Halt::default()).unwrap();
+            let p = peek(u, &Halt::default(), |_| {}).unwrap();
             let i = p.still.unwrap();
             println!("{u}: “{}” {} {}×{}", p.title, p.long, i.width(), i.height());
         }
@@ -438,6 +542,27 @@ mod tests {
     }
 
     #[test]
+    #[ignore]
+    fn real_posts_on_x() {
+        let d = tempfile::tempdir().unwrap();
+        let save = Policy { folder: d.path().into(), suffix: String::new() };
+        let halt = Halt::default();
+        let (video, photos) = ("https://x.com/UltimaShadowX/status/1577719286659006464", "https://x.com/perrypumas/status/894001459754180609");
+        for (u, kind) in [(video, Kind::Mp4), (video, Kind::Mp3), (photos, Kind::Mp4)] {
+            let t = Instant::now();
+            let p = peek(u, &halt, |_| {}).unwrap();
+            println!("{u}: “{}” {} {:?} looked at in {:?}", p.title, p.long, p.still.map(|i| (i.width(), i.height())), t.elapsed());
+            let t = Instant::now();
+            let f = fetch(u, &How { kind, ..Default::default() }, &save, &halt, |_| {}).unwrap();
+            println!("  {:?} in {:?}", f.iter().map(|f| (crate::files::name(f), bytes(f))).collect::<Vec<_>>(), t.elapsed());
+            assert!(!f.is_empty() && f.iter().all(|f| bytes(f) > 1000));
+        }
+        let all = fetch(video, &How { playlist: true, ..Default::default() }, &save, &halt, |_| {}).unwrap();
+        assert_eq!(all.len(), 4);
+        let e = fetch(photos, &How { kind: Kind::Mp3, ..Default::default() }, &save, &halt, |_| {}).unwrap_err();
+        assert!(e.contains("no sound"), "{e}");
+    }
+    #[test]
     fn a_real_download() {
         // only this process: the test server is on this computer
         for k in ["NO_PROXY", "no_proxy"] {
@@ -463,8 +588,18 @@ mod tests {
         let v = crate::video::inspect(&part[0], &halt).unwrap();
         assert!((v.secs - 1.0).abs() < 0.3, "{}", v.secs);
         assert_eq!(std::fs::read_dir(&out).unwrap().count(), 7);
+        // what was found out at the first look is used for the download, once
+        let url = format!("{base}/klip.mp4");
+        assert_eq!(peek(&url, &halt, |_| {}).unwrap().title, "klip");
+        assert!(slot(&url).lock().unwrap().is_some());
+        fetch(&url, &How { part: Some((0.0, 1.0)), ..Default::default() }, &save, &halt, |_| {}).unwrap();
+        assert!(slot(&url).lock().unwrap().is_none());
+        // and when it turns out to be wrong, the page is looked at again
+        *slot(&url).lock().unwrap() = Some((Instant::now(), "{}".into()));
+        fetch(&url, &How { kind: Kind::Mkv, ..Default::default() }, &save, &halt, |_| {}).unwrap();
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 9);
         let e = fetch(&format!("{base}/none"), &How::default(), &save, &halt, |_| {}).unwrap_err();
         assert!(e.contains("gone"), "{e}");
-        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 7);
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 9);
     }
 }

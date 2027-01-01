@@ -5,7 +5,7 @@ PDF, image and media tools by Adzim, for macOS, and a newer app for macOS and Wi
 | | Version | Built with |
 |---|---|---|
 | **WizLab Mac** | 2.4.19 | Swift, SwiftUI, PDFKit, PDFium, AVFoundation |
-| **WizLab** (new, Mac, Windows and Android) | 0.7.0 | Rust, wgpu, winit; see [rust/README.md](rust/README.md) |
+| **WizLab** (new, Mac, Windows and Android) | 0.7.1 | Rust, wgpu, winit; see [rust/README.md](rust/README.md) |
 
 Installers are on the [Releases](../../releases) page.
 

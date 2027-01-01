@@ -291,7 +291,9 @@ public class Main extends NativeActivity {
             for (String n : new String[] {"python", "ffmpeg", "ffprobe", "qjs"}) {
                 Os.symlink(getApplicationInfo().nativeLibraryDir + "/lib" + n + ".so", new File(bin, n).getPath());
             }
-            Os.symlink(new File(all, "yt-dlp").getPath(), new File(bin, "yt-dlp").getPath());
+            for (String n : new String[] {"yt-dlp", "gallery-dl"}) {
+                Os.symlink(new File(all, n).getPath(), new File(bin, n).getPath());
+            }
         } catch (Exception e) {
             Log.e("WizLab", "the helpers are not ready", e);
         }
