@@ -1,7 +1,8 @@
 //! Downloads, with yt-dlp. It knows well over a thousand sites and looks for a video in the page of every other one.
 
 use crate::files::*;
-use crate::proc::{Halt, follow, need, run};
+use crate::proc::{Halt, follow, need, paths, run};
+use crate::threads;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -105,12 +106,78 @@ pub fn clock(s: &str) -> Option<f64> {
     p.iter().try_fold(0.0, |t, v| v.trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v >= 0.0).map(|v| t * 60.0 + v))
 }
 
+/// What a link leads to, before it is downloaded.
+pub struct Peek {
+    pub title: String,
+    /// how long it is, as `3:25`; empty when nobody says
+    pub long: String,
+    pub still: Option<image::DynamicImage>,
+}
+pub fn peek(url: &str, halt: &Halt) -> Res<Peek> {
+    let (title, still, long) = if threads::is(url) {
+        let p = threads::open(url, halt).map_err(|e| sorry(&e))?;
+        (p.title, p.still.unwrap_or_default(), String::new())
+    } else {
+        let o = run(Command::new(need("yt-dlp")?).env("PATH", paths()).args(["--ignore-config", "--no-warnings", "--color", "never", "--no-playlist", "--playlist-items", "1", "--skip-download", "--socket-timeout", "20", "--print", "%(title)s\n%(thumbnail|)s\n%(duration_string|)s", "--", url]), halt).map_err(|e| sorry(&e.last()))?;
+        let o = String::from_utf8_lossy(&o).into_owned();
+        let mut l = o.lines().map(|l| l.trim().to_string());
+        let (title, still, long) = (l.next().unwrap_or_default(), l.next().unwrap_or_default(), l.next().unwrap_or_default());
+        // less than a minute comes as bare seconds
+        (title, still, if long.len() < 3 && !long.is_empty() { format!("0:{long:0>2}") } else { long })
+    };
+    Ok(Peek { title, long, still: picture(&still, halt) })
+}
+fn picture(url: &str, halt: &Halt) -> Option<image::DynamicImage> {
+    if !url.starts_with("https://") {
+        return None;
+    }
+    let curl = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
+    let d = run(Command::new(curl).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "30", "--max-filesize", "15000000", "-A", "Mozilla/5.0", "--", url]), halt).ok()?;
+    Some(crate::images::shrink(image::load_from_memory(&d).ok()?, 360))
+}
+
 pub fn fetch(url: &str, h: &How, save: &Policy, halt: &Halt, mut tell: impl FnMut(News)) -> Res<Vec<PathBuf>> {
-    match once(url, h, save, halt, &mut tell) {
+    if !threads::is(url) {
+        return one(url, None, h, save, halt, &mut tell);
+    }
+    // yt-dlp does not know Threads, so the videos are looked up first
+    let post = threads::open(url, halt).map_err(|e| sorry(&e))?;
+    tell(News::Title(post.title.clone()));
+    let n = if h.playlist { post.videos.len() } else { 1 };
+    let (mut done, mut bad) = (vec![], None);
+    for (i, v) in post.videos.iter().take(n).enumerate() {
+        if n > 1 {
+            tell(News::Place(i as u32 + 1, n as u32));
+        }
+        let name = named(&post.title, &if n > 1 { format!("{} {}", post.code, i + 1) } else { post.code.clone() });
+        match one(v, Some(&name), h, save, halt, &mut tell) {
+            Ok(f) => done.extend(f),
+            Err(e) if e == crate::proc::HALTED => return Err(e),
+            Err(e) => bad = Some(e),
+        }
+    }
+    match bad {
+        Some(e) if done.is_empty() => Err(e),
+        Some(e) => {
+            tell(News::Note(format!("Some could not be downloaded. {e}")));
+            Ok(done)
+        }
+        None => Ok(done),
+    }
+}
+/// A name like the ones yt-dlp gives: the title, not too long, and what the site calls it.
+fn named(title: &str, id: &str) -> String {
+    let t = safe(title);
+    let end = (0..=t.len().min(80)).rev().find(|&i| t.is_char_boundary(i)).unwrap_or(0);
+    format!("{} [{id}]", t[..end].trim_end())
+}
+
+fn one(url: &str, name: Option<&str>, h: &How, save: &Policy, halt: &Halt, tell: &mut impl FnMut(News)) -> Res<Vec<PathBuf>> {
+    match once(url, name, h, save, halt, tell) {
         // a site that refuses its subtitles should not keep the video back
         Err((e, done)) if done.is_empty() && !h.subs.is_empty() && e.to_lowercase().contains("subtitle") => {
             tell(News::Note("The subtitles were not available.".into()));
-            once(url, &How { subs: String::new(), ..h.clone() }, save, halt, &mut tell).map_err(|e| sorry(&e.0))
+            once(url, name, &How { subs: String::new(), ..h.clone() }, save, halt, tell).map_err(|e| sorry(&e.0))
         }
         // some videos of a playlist may be private; the others are there
         Err((e, done)) if !done.is_empty() && e != crate::proc::HALTED => {
@@ -122,11 +189,13 @@ pub fn fetch(url: &str, h: &How, save: &Policy, halt: &Halt, mut tell: impl FnMu
     }
 }
 
-fn args(url: &str, h: &How, stage: &Path, ffmpeg: &Path) -> Vec<String> {
-    let mut a: Vec<String> = ["--ignore-config", "--newline", "--color", "never", "--no-simulate", "--progress", "--no-mtime", "--windows-filenames", "--socket-timeout", "25", "--retries", "3", "--fragment-retries", "3", "-o", "%(title).80B [%(id)s].%(ext)s",
+fn args(url: &str, name: Option<&str>, h: &How, stage: &Path, ffmpeg: &Path) -> Vec<String> {
+    let mut a: Vec<String> = ["--ignore-config", "--newline", "--color", "never", "--no-simulate", "--progress", "--no-mtime", "--windows-filenames", "--socket-timeout", "25", "--retries", "3", "--fragment-retries", "3",
         "--progress-template", "download:@P %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s",
         "--print", "before_dl:@T %(playlist_index|0)s %(n_entries|0)s %(title)s", "--print", "after_move:@F %(filepath)s"].map(String::from).into();
     let mut add = |v: &[&str]| a.extend(v.iter().map(|s| s.to_string()));
+    // a percent sign in a name must not be taken for a field
+    add(&["-o", &name.map_or("%(title).80B [%(id)s].%(ext)s".into(), |n| format!("{}.%(ext)s", n.replace('%', "%%")))]);
     add(&["-P", &stage.to_string_lossy(), "--ffmpeg-location", &ffmpeg.parent().unwrap_or(ffmpeg).to_string_lossy()]);
     // without the choice of a playlist, one link is one video: a whole channel is never fetched by accident
     add(if h.playlist { &["--yes-playlist", "--ignore-errors"] } else { &["--no-playlist", "--playlist-items", "1"] });
@@ -148,14 +217,14 @@ fn args(url: &str, h: &How, stage: &Path, ffmpeg: &Path) -> Vec<String> {
     a
 }
 
-fn once(url: &str, h: &How, save: &Policy, halt: &Halt, tell: &mut impl FnMut(News)) -> Result<Vec<PathBuf>, (String, Vec<PathBuf>)> {
+fn once(url: &str, name: Option<&str>, h: &How, save: &Policy, halt: &Halt, tell: &mut impl FnMut(News)) -> Result<Vec<PathBuf>, (String, Vec<PathBuf>)> {
     let fail = |e: String| (e, vec![]);
     let (yt, ffmpeg) = (need("yt-dlp").map_err(fail)?, need("ffmpeg").map_err(fail)?);
     std::fs::create_dir_all(&save.folder).map_err(|e| fail(format!("The output folder cannot be used: {e}")))?;
     // finished files move into the folder; what was cancelled disappears with this one
     let stage = tempfile::Builder::new().prefix(".wizlab-").tempdir_in(&save.folder).map_err(|e| fail(format!("The output folder cannot be written to: {e}")))?;
     let (mut done, mut wrong) = (vec![], None);
-    let r = follow(Command::new(yt).args(args(url, h, stage.path(), &ffmpeg)), halt, |l| {
+    let r = follow(Command::new(yt).env("PATH", paths()).args(args(url, name, h, stage.path(), &ffmpeg)), halt, |l| {
         if let Some(p) = l.strip_prefix("@P ") {
             let n: Vec<Option<f64>> = p.split(' ').map(|v| v.parse().ok()).collect();
             if let [Some(got), a, b] = n[..] && let Some(all) = a.or(b).filter(|a| *a > 0.0) {
@@ -167,7 +236,9 @@ fn once(url: &str, h: &How, save: &Policy, halt: &Halt, tell: &mut impl FnMut(Ne
             if h.playlist && n > 1 {
                 tell(News::Place(i, n));
             }
-            tell(News::Title(t.next().unwrap_or("").into()));
+            if name.is_none() {
+                tell(News::Title(t.next().unwrap_or("").into()));
+            }
         } else if let Some(f) = l.strip_prefix("@F ") {
             tell(News::Busy("Preparing the file…"));
             match finish(Path::new(f), h.kind, save, halt) {
@@ -248,11 +319,11 @@ fn sorry(e: &str) -> String {
         "This video is protected (DRM) and cannot be downloaded."
     } else if any(&["unsupported url", "no video", "no formats found", "no media found"]) {
         "No video was found at this link. Open the page of the video itself and copy that link."
-    } else if any(&["login", "log in", "sign in", "private", "cookies", "friends only", "members-only"]) {
+    } else if any(&["login", "log in", "sign in", "private", "cookies", "friends only", "members-only", "authentication"]) {
         "This video needs an account. Only public videos can be downloaded."
     } else if any(&["403", "429", "blocked", "captcha", "challenge", "not a bot"]) {
         "The site refused this download. Try again later, or update yt-dlp."
-    } else if any(&["unavailable", "not available", "removed", "404", "not found"]) {
+    } else if any(&["unavailable", "not available", "removed", "404", "not found", "suspended"]) {
         "This video is gone, or not shown in your country."
     } else if any(&["timed out", "resolve", "network", "connection", "proxy", "tunnel"]) {
         "The connection failed. Check your internet and try again."
@@ -286,7 +357,7 @@ mod tests {
 
     #[test]
     fn what_yt_dlp_is_told() {
-        let a = |h: How| args("https://x.com/1", &h, Path::new("/s"), Path::new("/b/ffmpeg")).join(" ");
+        let a = |h: How| args("https://x.com/1", None, &h, Path::new("/s"), Path::new("/b/ffmpeg")).join(" ");
         let s = a(How::default());
         assert!(s.contains("--no-playlist --playlist-items 1") && s.ends_with("-- https://x.com/1") && !s.contains("--write-subs"));
         let s = a(How { lines: 720, subs: "ms,en".into(), playlist: true, part: Some((5.0, 9.5)), ..Default::default() });
@@ -294,6 +365,37 @@ mod tests {
             assert!(s.contains(w), "{w}");
         }
         assert!(a(How { kind: Kind::Mp3, subs: "ms".into(), ..Default::default() }).contains("--audio-format mp3") );
+    }
+
+    #[test]
+    fn names_of_posts() {
+        assert_eq!(named("Jom 50% off / raya?", "AbC"), "Jom 50% off - raya- [AbC]");
+        assert!(named(&"é".repeat(99), "x").len() <= 84);
+        assert!(args("https://a.b/c.mp4", Some("50% off [x]"), &How::default(), Path::new("/s"), Path::new("/b/ffmpeg")).contains(&"50%% off [x].%(ext)s".to_string()));
+    }
+
+    /// Public posts that are really out there: `cargo test -- --ignored real_posts`. They may be deleted some day.
+    #[test]
+    #[ignore]
+    fn real_posts() {
+        let d = tempfile::tempdir().unwrap();
+        let save = Policy { folder: d.path().into(), suffix: String::new() };
+        let get = |u: &str, playlist| {
+            let r = fetch(u, &How { playlist, ..Default::default() }, &save, &Halt::default(), |n| if matches!(n, News::Title(_) | News::Place(..)) { println!("  {n:?}") });
+            println!("{u}: {:?}", r.as_ref().map(|v| v.iter().map(|p| { let i = crate::video::inspect(p, &Halt::default()).unwrap(); format!("{} {}×{} {:.1}s", crate::files::name(p), i.w, i.h, i.secs) }).collect::<Vec<_>>()));
+            r
+        };
+        assert_eq!(get("https://www.threads.com/@nba/post/Dho73cOFkYy", false).unwrap().len(), 1);
+        assert_eq!(get("https://www.threads.net/t/DhBo9uzkuuy", false).unwrap().len(), 1);
+        assert_eq!(get("https://www.threads.com/@mosseri/post/Dg0aShEEuzX", true).unwrap().len(), 4);
+        assert!(get("https://www.threads.com/@nba/post/DhpBD69ueI5", false).unwrap_err().contains("No video"));
+        assert!(get("https://www.threads.com/@nba/post/DhpBD69uAAA", false).unwrap_err().contains("gone"));
+        for u in ["https://www.threads.com/@nba/post/Dho73cOFkYy", "https://x.com/UltimaShadowX/status/1577719286659006464", "https://www.youtube.com/watch?v=jNQXAC9IVRw"] {
+            let p = peek(u, &Halt::default()).unwrap();
+            let i = p.still.unwrap();
+            println!("{u}: “{}” {} {}×{}", p.title, p.long, i.width(), i.height());
+        }
+        assert_eq!(get("https://x.com/UltimaShadowX/status/1577719286659006464", false).unwrap().len(), 1);
     }
 
     /// Serves one file, as a web site would.

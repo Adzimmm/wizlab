@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Writes the licences of everything that is inside WizLab: the libraries, the font and, for Windows, the helpers. `licences.py mac|windows`"""
+"""Writes the licences of everything that is inside WizLab: the libraries and the font."""
 import json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WIN = sys.argv[1:] == ["windows"]
 libs = {}
-for target in ("x86_64-pc-windows-gnullvm" if WIN else "aarch64-apple-darwin",):
+for target in ("aarch64-apple-darwin",):
     m = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", target], cwd=ROOT, capture_output=True, check=True).stdout)
     used = {n["id"] for n in m["resolve"]["nodes"]}
     for p in m["packages"]:
@@ -42,12 +41,5 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.""")
 with open(os.path.join(ROOT, "app/assets/fonts/OFL-Inter.txt"), encoding="utf8") as o:
     print("\n" + "=" * 78 + "\nInter, the font\n" + "=" * 78 + "\n\n" + o.read().strip())
-if WIN:
-    with open(os.path.join(ROOT, "vendor/win-x64/ffmpeg-licence.txt"), encoding="utf8") as o:
-        print("\n" + "=" * 78 + "\nThe helpers in the folder bin\n" + "=" * 78 + """
-
-WizLab starts these programs; they are not part of it.
-FFmpeg (ffmpeg, ffprobe and their libraries): GPL version 3, text below. Source: https://github.com/FFmpeg/FFmpeg, built by https://github.com/BtbN/FFmpeg-Builds
-yt-dlp: The Unlicense; its Windows program holds parts under other licences, GPL version 3 or later as a whole. Source: https://github.com/yt-dlp/yt-dlp
-""")
-        print(o.read().strip())
+with open(os.path.join(ROOT, "app/assets/color-names-licence.txt"), encoding="utf8") as o:
+    print("\n" + "=" * 78 + "\ncolor-names, some of the names of colors\n" + "=" * 78 + "\n\n" + o.read().strip())

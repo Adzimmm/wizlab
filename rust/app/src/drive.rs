@@ -1,7 +1,7 @@
 //! Runs the program without a window from a small script, for checking how it looks and behaves.
 //!
 //! `wizlab --drive script.txt`, one command on every line:
-//! `size w h [scale]`, `look dark|light`, `open Tool`, `run Op`, `add file…`, `drop file…`, `links text`, `watch folder`,
+//! `size w h [scale]`, `look dark|light`, `open Tool`, `run Op`, `add file…`, `drop file…`, `links text`,
 //! `press name of a zone`, `click x y`, `move x y`, `drag x y x y`, `wheel y`, `key [cmd+]name`, `type text`,
 //! `wait seconds`, `idle`, `shot file`, `say what`, `expect what value`
 
@@ -105,9 +105,9 @@ pub fn run(path: &str) {
                 let id = |v: &App| v.items.first().map(|i| i.id).or(v.links.first().map(|l| l.id)).unwrap_or(0);
                 let op = match rest {
                     "Home" => Op::Home, "History" => Op::History, "Settings" => Op::Settings, "Hub" => Op::Hub, "Leave" => Op::Leave, "Run" => Op::Run, "Clear" => Op::Clear, "Stars" => Op::Stars, "ReportBatch" => Op::ReportBatch,
-                    "Choose" => Op::Choose(id(&r.app)), "PlayGif" => Op::PlayGif, "NewRecipe" => Op::NewRecipe, "AskDropRecipe" => Op::AskDropRecipe, "DropRecipe" => Op::DropRecipe, "Undo" => Op::Undo, "CopyQr" => Op::CopyQr,
+                    "Choose" => Op::Choose(id(&r.app)), "PlayGif" => Op::PlayGif, "CopyQr" => Op::CopyQr,
                     "Report" => Op::Report, "Quit" => Op::Quit, "CloseSheet" => Op::CloseSheet, "CheckUpdate" => Op::CheckUpdate,
-                    s => s.strip_prefix("Recipe ").map(|n| Op::Recipe(n.parse().unwrap())).or(s.strip_prefix("AddStep ").map(|n| Op::AddStep(n.parse().unwrap()))).or(s.strip_prefix("Accent ").map(|n| Op::Accent(n.parse().unwrap()))).unwrap_or_else(|| panic!("no command {s}")),
+                    s => s.strip_prefix("Accent ").map(|n| Op::Accent(n.parse().unwrap())).unwrap_or_else(|| panic!("no command {s}")),
                 };
                 r.app.run(op);
             }
@@ -115,8 +115,8 @@ pub fn run(path: &str) {
             "drop" => r.app.dropped(files()),
             "hover" => r.app.dropping = rest == "on",
             "logo" => r.app.picked(if r.app.view == View::Tool(Tool::Qr) { Ask::QrLogo } else { Ask::Logo(0) }, files()),
+            "picture" => r.app.picked(Ask::Picture, files()),
             "folder" => r.app.picked(Ask::Folder, files()),
-            "watch" => r.app.picked(Ask::Watch, files()),
             "links" => println!("  {} links", r.app.add_links(rest)),
             "paste" => r.app.pasted(Some(rest.into()), None),
             "press" => {
@@ -153,6 +153,7 @@ pub fn run(path: &str) {
             "type" => rest.chars().for_each(|c| r.app.key(Press::Char(c), Some(&c.to_string()))),
             "wait" => r.wait(n[0] as f64),
             "idle" => r.idle(),
+            "greet" => r.app.greet(),
             "shot" => {
                 r.app.build();
                 let (w, h, px) = r.gpu.read(&r.app.picture());

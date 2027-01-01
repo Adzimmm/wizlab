@@ -13,9 +13,9 @@ use swash::{FontRef, GlyphId};
 pub enum Icon {
     House, Photos, DownCircle, History, Sliders,
     Grid9, FilmStack, Cycle, PhotoDown, PhotoPlus, Resize, CropTurn, Turn,
-    Recipe, Phone, Drop, Tag, Shield, Qr, Video,
+    At, Phone, Drop, Tag, Shield, Qr, Video,
     Find, Plus, Close, Left, Right, Up, UpDown, Arrow, OpenOut, Check, Star, Starred, Folder, Play, Stop, Save, Inbox, Again, Shrink,
-    Link, Paste, PlayBox, Wave, Note, People, Pin, Lock, Alert, Info, Scissors, Sparkles, Split, Sun, Moon, Desktop, Photo, Film, Bin,
+    Link, Paste, PlayBox, Wave, Note, People, Pin, Lock, Alert, Info, Scissors, Sparkles, Split, Sun, Moon, Desktop, Photo, Film, Bin, Palette,
 }
 impl Icon {
     /// The same shapes as the icons of WizLab for Mac, drawn anew as lines, so that they look alike on every system.
@@ -23,6 +23,7 @@ impl Icon {
     fn path(self) -> &'static str {
         use Icon::*;
         match self {
+            Palette => "M10 3a7 7 0 1 0 0 14c1 0 1.500-.700 1.500-1.500c0-1.300-.900-1.400-.900-2.300c0-.800.600-1.200 1.500-1.200h1.900a3 3 0 0 0 3-3c0-3.400-3.100-6-7-6zM6.200 11h.100M7.300 7.300h.100M11.400 6.300h.100",
             House => "M2.900 9.700L10 3.600l7.100 6.100M4.900 8.200V16.200h3.500v-4.700h3.200v4.700h3.500V8.200",
             Photos => "M4.600 7h10.800A1.800 1.800 0 0 1 17.200 8.800v6.200a1.800 1.800 0 0 1-1.800 1.800h-10.800A1.800 1.800 0 0 1 2.800 15v-6.200A1.800 1.800 0 0 1 4.600 7zM3.100 15l3.700-3.500 2.800 2.600 2.300-2.100 4.900 4M12.900 9.800h.100M4.800 4.700h10.400M6.600 2.500h6.800",
             DownCircle => "M10 2.900a7.100 7.100 0 1 0 0 14.200a7.100 7.100 0 0 0 0-14.200zM10 6.300v7.200M7.100 10.700L10 13.600l2.900-2.900",
@@ -36,7 +37,7 @@ impl Icon {
             Resize => "M8.400 8.400L3.800 3.800M8 3.800H3.800V8M11.600 11.600l4.600 4.600M12 16.200h4.200V12",
             CropTurn => "M6.400 4.300v9.300h9.300M4.300 6.400h9.300v9.300M11.600 2.200a7.900 7.900 0 0 1 6.100 5.700M8.400 17.800a7.900 7.900 0 0 1-6.100-5.700",
             Turn => "M4.300 8.700h6.500a1 1 0 0 1 1 1v6.200a1 1 0 0 1-1 1h-6.500a1 1 0 0 1-1-1v-6.200a1 1 0 0 1 1-1zM8.600 4.500h2.900a4.400 4.400 0 0 1 4.400 4.400v2.300M13.600 9.100l2.300 2.300 2.300-2.300",
-            Recipe => "M7.500 5.500h9M7.500 10h9M7.500 14.500h9M3.500 5.500l.800.800 1.400-1.600M3.500 10l.800.800 1.400-1.600M3.500 14.500l.800.800 1.400-1.600",
+            At => "M10 6.900a3.100 3.100 0 1 0 0 6.200a3.100 3.100 0 0 0 0-6.200zM13.100 6.900v4.200a1.900 1.900 0 0 0 3.800 0V10a6.900 6.900 0 1 0-2.700 5.500",
             Phone => "M6.700 2.600h6.600A1.700 1.700 0 0 1 15 4.300v11.400a1.700 1.700 0 0 1-1.700 1.700h-6.600A1.700 1.700 0 0 1 5 15.700v-11.400A1.700 1.700 0 0 1 6.700 2.600zM8.700 15h2.600M7.800 6h4.400v5h-4.400z",
             Drop => "M10 3.200c2.600 3.200 4.600 5.600 4.600 8.200a4.600 4.600 0 0 1-9.200 0c0-2.600 2-5 4.600-8.200zM8 11.800a2 2 0 0 0 2 2",
             Tag => "M3.500 4.500v5L11 17l6-6L9.500 3.500h-5A1 1 0 0 0 3.500 4.500zM7 7h.100",
@@ -168,7 +169,7 @@ impl Text {
         let spare = if cfg!(target_os = "macos") {
             vec!["/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/System/Library/Fonts/SFArabic.ttf"]
         } else {
-            vec!["C:\\Windows\\Fonts\\seguisym.ttf", "C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\malgun.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+            vec!["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
         };
         Text { faces, system, spare, shape: ShapeContext::new(), scale: ScaleContext::new(), runs: HashMap::new(), count: 0, glyphs: HashMap::new(), icons: HashMap::new(), pen: (1, 1, 0), uploads: vec![], stale: false, dpr }
     }

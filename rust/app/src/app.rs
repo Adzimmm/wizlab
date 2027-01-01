@@ -20,10 +20,10 @@ use wizlab_engine::{DynamicImage, Policy, Res, download, files, privacy::Found, 
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 pub enum Tool {
-    Recipes, Convert, Compress, Social, Mark, Resize, Crop, Turn, Split, Private, Rename, Gif, Video, Download, Qr,
+    Convert, Compress, Social, Mark, Resize, Crop, Turn, Split, Private, Rename, Gif, Video, Download, Qr, Color,
 }
-/// The tiles of Image Tools, in their order. Recipes and the Media Downloader have a place of their own.
-pub const HUB: [Tool; 13] = [Tool::Split, Tool::Gif, Tool::Convert, Tool::Compress, Tool::Resize, Tool::Crop, Tool::Turn, Tool::Social, Tool::Mark, Tool::Rename, Tool::Private, Tool::Video, Tool::Qr];
+/// The tiles of Image Tools, in their order. The QR Maker, the Media Downloader and Color Studio have a place of their own.
+pub const HUB: [Tool; 12] = [Tool::Split, Tool::Gif, Tool::Convert, Tool::Compress, Tool::Resize, Tool::Crop, Tool::Turn, Tool::Social, Tool::Mark, Tool::Rename, Tool::Private, Tool::Video];
 
 pub struct About {
     pub name: &'static str,
@@ -39,11 +39,10 @@ pub struct About {
 }
 impl Tool {
     pub fn all() -> impl Iterator<Item = Tool> {
-        [Tool::Recipes, Tool::Download].into_iter().chain(HUB)
+        [Tool::Qr, Tool::Download, Tool::Color].into_iter().chain(HUB)
     }
     pub fn about(self) -> About {
         let (name, what, sub, icon, tile, verb) = match self {
-            Tool::Recipes => ("Recipes", "Several steps in one go", "Several steps in one go. Drop your pictures, and WizLab does the rest.", Icon::Recipe, 1, "Run Recipe"),
             Tool::Split => ("Image Splitter", "Split a wide image into slides or equal-width slices.", "Turn a wide image into a seamless carousel.", Icon::Grid9, 3, "Export Slides"),
             Tool::Gif => ("Video to GIF", "Trim a video into a looping GIF. Preview before saving.", "Turn a moment into a loop. Trim, preview, then save.", Icon::FilmStack, 5, "Save GIF"),
             Tool::Convert => ("Image Converter", if cfg!(target_os = "macos") { "Convert SVG, RAW and photos to popular formats." } else { "Convert SVG, HEIC and photos to popular formats." }, "One place for your images. Choose a format and make it yours.", Icon::Cycle, 2, "Convert Images"),
@@ -56,8 +55,9 @@ impl Tool {
             Tool::Rename => ("Rename Files", "Give many files new names at once.", "Give many files new names at once. The originals keep theirs.", Icon::Tag, 1, "Save Renamed Copies"),
             Tool::Private => ("Remove Private Data", "Take the GPS place, camera and date out of photos.", "Take the GPS place, camera and date out of photos before you share them.", Icon::Shield, 3, "Clean Images"),
             Tool::Video => ("Compress Video", "Trim a video and fit it under a size, like 16 MB for WhatsApp.", "Trim a video and fit it under a size, like 16 MB for WhatsApp.", Icon::Video, 0, "Compress Video"),
-            Tool::Qr => ("QR Code", "Make a code for a link, WiFi or WhatsApp, with your logo.", "Make a code for a link, WiFi or WhatsApp, with your logo.", Icon::Qr, 2, "Save QR Code"),
+            Tool::Qr => ("QR Maker", "Make a code for a link, WiFi or WhatsApp, with your logo.", "Make a code for a link, WiFi or WhatsApp, with your logo.", Icon::Qr, 2, "Save QR Code"),
             Tool::Download => ("Media Downloader", "Videos and sound from almost any link", "A link becomes a file. Ready for your next project.", Icon::DownCircle, 3, "Download"),
+            Tool::Color => ("Color Studio", "Codes, names, palettes and contrast", "Find a color, its codes and its company, and check that it can be read.", Icon::Palette, 5, "Copy"),
         };
         About { name, what, sub, icon, tile, verb }
     }
@@ -66,18 +66,18 @@ impl Tool {
     }
     /// Tools whose work is a list of steps.
     pub fn is_recipe(self) -> bool {
-        !matches!(self, Tool::Split | Tool::Private | Tool::Rename | Tool::Gif | Tool::Video | Tool::Download | Tool::Qr)
+        !matches!(self, Tool::Split | Tool::Private | Tool::Rename | Tool::Gif | Tool::Video | Tool::Download | Tool::Qr | Tool::Color)
     }
     pub fn takes(self, video: bool) -> bool {
         match self {
             Tool::Gif | Tool::Video => video,
             Tool::Rename => true,
-            Tool::Download | Tool::Qr => false,
+            Tool::Download | Tool::Qr | Tool::Color => false,
             _ => !video,
         }
     }
     pub fn has_files(self) -> bool {
-        !matches!(self, Tool::Download | Tool::Qr)
+        !matches!(self, Tool::Download | Tool::Qr | Tool::Color)
     }
 }
 
@@ -100,13 +100,25 @@ pub enum Key {
     Format, Quality, Most, MostKb, Names, First,
     Edge, EdgePx, Place, Fit, Ratio, At, Turns, MirrorX, MirrorY,
     MarkText, MarkSpot, MarkSize, MarkStrength, MarkDark,
-    RecipeName, AtOnce, Watching,
     SplitBy, SplitCount, SplitWide, SplitPad, SplitJpeg,
     Preset, ShowGif, GifEdge, GifFps, GifForever, CutFrom, CutTo,
     VidMost, VidMb, VidEdge, VidQuality, VidSound,
     Links, VideoKind, SoundKind, Lines, Subs, Playlist, Part, PartFrom, PartTo,
     QrKind, QrLink, QrWifi, QrPass, QrHidden, QrPhone, QrMessage, QrInk, QrRound,
     Suffix, Updates,
+    ColorTab, ColorCode, ColorInks, ColorMix, ColorGoal, ColorSide, ColorLight, ColorFind, ColorFamily, ColorFrom, ColorKind, ColorGroup,
+}
+
+/// What can be done with colors, which are written as one number.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ColorOp {
+    /// uses it as the color, the text or the background
+    Take(u8, u32),
+    /// shows it on the first page of the tool
+    Open(u32),
+    Back, Copy(u32), CopyCode(u8), CopyExport,
+    Check, Swap, Fix,
+    Picture, Spot(u8),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -116,13 +128,12 @@ pub enum Op {
     Look(u8), FlipLook, Accent(u8), Find, ClearFind, Star(Tool), Stars, More(u8),
     Add, Paste, Run, Clear, Reveal, ShowTold, Folder, OpenFolder, Quit,
     Choose(u32), Next(bool), Remove(u32), Recent(u8), Sound(bool),
-    Recipe(u8), NewRecipe, AskDropRecipe, DropRecipe, AddStep(u8), DropStep(u8), LiftStep(u8),
-    PickLogo(u8), ClearLogo(u8), PickQrLogo, ClearQrLogo, CopyQr, PickWatch,
+    PickLogo(u8), ClearLogo(u8), PickQrLogo, ClearQrLogo, CopyQr,
     PlayGif,
     AskClearHistory, ClearHistory, Report, ReportBatch, Show(u32), Reopen(u32), Forget(u32),
-    CheckUpdate, Install, RenewTools,
-    Undo,
+    CheckUpdate, Install,
     CloseSheet, QuitNow,
+    Color(ColorOp),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -144,6 +155,8 @@ pub enum Act {
     /// the page, which scrolls
     Page,
     TrimFrom, TrimTo, TrimAll,
+    /// the color wheel, and the picture that colors are picked from
+    Wheel, Picture,
 }
 
 /// What the window is asked for.
@@ -164,9 +177,10 @@ pub enum Want {
 pub enum Ask {
     Files,
     Folder,
-    Watch,
     Logo(u8),
     QrLogo,
+    /// for its colors
+    Picture,
 }
 
 #[derive(Clone, Copy, Default, Debug)]
@@ -225,6 +239,11 @@ pub struct Link {
     pub note: String,
     pub state: State,
     pub out: Vec<PathBuf>,
+    /// its title and picture are being looked up
+    pub looking: bool,
+    pub long: String,
+    pub img: Option<DynamicImage>,
+    pub tex: Option<Tex>,
 }
 
 /// The chosen picture or video, large.
@@ -371,7 +390,6 @@ pub struct App {
     pub sheet: Option<Sheet>,
     pub update: Option<Update>,
     pub installing: Option<Halt>,
-    gone_recipe: Option<(usize, Recipe)>,
 
     pub crew: Crew,
     news: Receiver<News>,
@@ -379,8 +397,6 @@ pub struct App {
     asked: (Recipe, Tool, u64),
     changed: f64,
     still_no: Arc<AtomicU64>,
-    watch: Option<(PathBuf, Halt)>,
-    watched: usize,
     ids: u32,
     /// the flask with a white outline, and with a dark one
     pub logo: Option<[Tex; 2]>,
@@ -388,8 +404,13 @@ pub struct App {
     pub qr_img: Option<DynamicImage>,
     pub qr_bad: Option<String>,
     qr_asked: Option<(store::QrSet, u64)>,
+    pub pad: crate::colors::Pad,
     /// whether ffmpeg and yt-dlp are here
     pub helpers: (bool, bool),
+    /// yt-dlp is being brought up to date
+    pub renewing: bool,
+    /// the window is open, so things may be looked up by themselves
+    awake: bool,
 }
 
 /// The flask for dark and for light: only its outline and cap differ.
@@ -424,17 +445,15 @@ impl App {
             g: Geo::default(), mods: Mods::default(), wants: vec![],
             view: View::Home, tool: Tool::Convert, items: vec![], links: vec![], big: None, batch: None, over: None, history: store::history(), history_saved: true,
             scroll: 0.0, most: 0.0, cards: vec![], card_no: 0, relay: false, more: 0, stars_only: false, filter: 0, menu: None, menu_at: None, recent: vec![], next: None, fields: HashMap::new(), typing: None, segs: HashMap::new(), pressed: None, grab: (0.0, 0.0), last_click: (-9.0, 0.0, 0.0), rest: 0.0, tip: false, dropping: false,
-            toast: None, sheet: None, update: None, installing: None, gone_recipe: None,
-            crew: Crew::new(line, wake), news, asked: (Recipe::default(), Tool::Recipes, 0), changed: -1.0, still_no: Default::default(), watch: None, watched: 0, ids: 1,
-            logo: None, qr: None, qr_img: None, qr_bad: None, qr_asked: None, helpers: helpers(), set,
+            toast: None, sheet: None, update: None, installing: None,
+            crew: Crew::new(line, wake), news, asked: (Recipe::default(), Tool::Qr, 0), changed: -1.0, still_no: Default::default(), ids: 1,
+            logo: None, qr: None, qr_img: None, qr_bad: None, qr_asked: None, pad: Default::default(), helpers: helpers(), renewing: false, awake: false, set,
         };
-        a.set.recipe = a.set.recipe.min(a.set.recipes.len().saturating_sub(1));
         if let Some([w, d]) = flasks() {
             a.logo = Some([a.tex(&w), a.tex(&d)]);
         }
         a.apply_look(true);
         a.find_recent();
-        a.keep_watch();
         a
     }
     /// Asks for a newer version once a day.
@@ -442,6 +461,17 @@ impl App {
         if self.set.updates && now() > self.set.asked + 20 * 3600 {
             self.set.asked = now();
             self.crew.check(false);
+        }
+        self.awake = true;
+        self.keep_helper();
+    }
+    /// Brings yt-dlp up to date once a day, and fetches it where it is missing and wanted.
+    fn keep_helper(&mut self) {
+        let due = self.set.updates && now() > self.set.renewed + 20 * 3600;
+        let lost = !self.helpers.1 && self.view == View::Tool(Tool::Download);
+        if self.awake && !self.renewing && (due || lost) {
+            self.renewing = true;
+            self.crew.renew(store::helpers());
         }
     }
 
@@ -464,18 +494,18 @@ impl App {
         self.poke();
     }
     /// Gives a picture to the graphics chip.
-    fn tex(&mut self, i: &DynamicImage) -> Tex {
+    pub fn tex(&mut self, i: &DynamicImage) -> Tex {
         self.ids += 1;
         let id = self.ids;
         self.put(id, i)
     }
-    fn put(&mut self, id: u32, i: &DynamicImage) -> Tex {
+    pub fn put(&mut self, id: u32, i: &DynamicImage) -> Tex {
         let (w, h) = (i.width(), i.height());
         let px = i.to_rgba8().into_raw();
         self.u().d.photos.push(gpu::Photo { id, w, h, px });
         Tex { id, w, h }
     }
-    fn free(&mut self, t: Option<Tex>) {
+    pub fn free(&mut self, t: Option<Tex>) {
         if let Some(t) = t {
             self.u().d.photos.retain(|p| p.id != t.id);
             self.u().d.gone.push(t.id);
@@ -518,7 +548,7 @@ impl App {
             f.blink = (f.blink + dt) % 1.1;
             busy |= was != (f.blink < 0.55);
         }
-        busy |= self.batch.is_some() || self.installing.is_some() || self.items.iter().any(|i| i.img.is_none() && i.bad.is_none());
+        busy |= self.batch.is_some() || self.installing.is_some() || self.items.iter().any(|i| i.img.is_none() && i.bad.is_none()) || self.links.iter().any(|l| l.looking);
         let now = self.now;
         let mut shown = None;
         if let Some(b) = &mut self.big {
@@ -555,7 +585,7 @@ impl App {
     /// The bar with the button: where a tool does not have a button of its own, and wherever something is being worked on.
     fn has_dock(&self) -> bool {
         match self.view {
-            View::Tool(Tool::Split) => false,
+            View::Tool(Tool::Split | Tool::Color) => false,
             View::Tool(Tool::Gif | Tool::Video) => self.batch.is_some() || self.shown().next().is_some(),
             View::Tool(_) => true,
             _ => self.batch.is_some(),
@@ -565,12 +595,13 @@ impl App {
     pub fn rail_at(&self) -> usize {
         match self.view {
             View::Home => 0,
-            View::Tool(Tool::Recipes) => 1,
+            View::Tool(Tool::Qr) => 1,
             View::Hub => 2,
             View::Tool(Tool::Download) => 3,
+            View::Tool(Tool::Color) => 4,
             View::Tool(_) => 2,
-            View::History => 4,
-            View::Settings => 5,
+            View::History => 5,
+            View::Settings => 6,
         }
     }
     /// One of the files is always shown large.
@@ -748,32 +779,31 @@ impl App {
                     Err(e) => self.qr_bad = Some(e),
                 }
             }
+            News::Photo(no, r) => {
+                if no == self.pad.photo_no {
+                    self.photo_read(r);
+                }
+            }
             News::Begun(id) => self.mark(id, State::Busy(-1.0)),
             News::Part(id, t) => self.mark(id, State::Busy(t)),
             News::Done(id, r) => self.made(id, r),
             News::Link(id, n) => self.hear_link(id, n),
+            News::Peek(id, r) => {
+                let Some(k) = self.links.iter().position(|l| l.id == id) else { return };
+                self.links[k].looking = false;
+                // what is wrong with a link is said when it is downloaded
+                if let Ok(p) = r {
+                    let tex = p.still.as_ref().map(|i| self.tex(i));
+                    let l = &mut self.links[k];
+                    if l.title.is_empty() {
+                        l.title = p.title;
+                    }
+                    (l.long, l.img, l.tex) = (p.long, p.still, tex);
+                }
+            }
             News::LinkDone(id, r) => {
                 let r = r.map(|files| Made { after: files.iter().map(|f| files::bytes(f)).sum(), note: if files.len() == 1 { files::name(&files[0]) } else { format!("{} files", files.len()) }, files });
                 self.made(id, r);
-            }
-            News::Arrived(files) => {
-                let Some(r) = self.set.recipes.get(self.set.watch_with).cloned() else { return };
-                let Some(w) = self.set.watch.clone().filter(|_| self.set.watching) else { return };
-                let mut save = work::save_to(&self.set, !r.out.names.trim().is_empty());
-                save.folder = wizlab_engine::watch::outside(&w, &save.folder);
-                let n = files.len();
-                self.crew.arrived(files, self.watched, r, save);
-                self.watched += n;
-            }
-            News::Watched(p, r) => {
-                let before = files::bytes(&p);
-                let name = self.set.recipes.get(self.set.watch_with).map_or(String::new(), |r| r.name.clone());
-                match &r {
-                    Ok(m) => self.tell_op(format!("“{}” was made by {name}", files::name(&p)), "Show", m.files.first().cloned()),
-                    Err(e) => self.tell(format!("{}: {e}", files::name(&p))),
-                }
-                self.log(format!("Recipes · {name}"), files::name(&p), Some(p), &r, before);
-                self.keep_history();
             }
             News::Update(asked, r) => match r {
                 Ok(Some(u)) => {
@@ -796,7 +826,15 @@ impl App {
                     Err(e) => self.tell(e),
                 }
             }
-            News::Said(s) => self.tell(s),
+            News::Renewed(r) => {
+                let lost = !self.helpers.1;
+                (self.renewing, self.helpers) = (false, helpers());
+                // what did not work is tried again in an hour
+                self.set.renewed = if r.is_ok() { now() } else { now() - 19 * 3600 };
+                if lost && self.helpers.1 {
+                    self.tell("The downloader is ready.");
+                }
+            }
             _ => {} // an answer to something that was asked before
         }
     }
@@ -865,7 +903,7 @@ impl App {
         } else if b.bad > 0 {
             format!("Done. {good} saved, {} failed.", b.bad)
         } else {
-            let less = if b.before > b.after && b.after > 0 && matches!(tool, Tool::Compress | Tool::Video | Tool::Recipes) { format!(" · {} smaller", files::size(b.before - b.after)) } else { String::new() };
+            let less = if b.before > b.after && b.after > 0 && matches!(tool, Tool::Compress | Tool::Video) { format!(" · {} smaller", files::size(b.before - b.after)) } else { String::new() };
             format!("Done. {good} saved{less}.")
         };
         if b.last.is_some() && !matches!(self.view, View::Tool(t) if t == b.tool) {
@@ -927,7 +965,7 @@ impl App {
         for p in list {
             collect(&p, 0, &mut all);
         }
-        let (n, had, there) = (all.len(), self.items.len(), self.view == View::Tool(Tool::Recipes));
+        let (n, had) = (all.len(), self.items.len());
         // elsewhere the files say where to go: pictures to the image tools, a video to Video to GIF
         if !matches!(self.view, View::Tool(t) if t.has_files()) && n > 0 {
             let video = all.iter().all(|p| files::is_video(p));
@@ -957,9 +995,6 @@ impl App {
         } else if other == new {
             self.tell(if self.tool.takes(true) { "This tool works with videos. The photos are kept for the other tools." } else { "This tool works with photos. The videos are kept for the other tools." });
         }
-        if new > other && there && self.set.at_once && self.batch.is_none() && !self.rec().steps.is_empty() {
-            self.run(Op::Run);
-        }
         self.poke();
     }
     pub fn dropped(&mut self, list: Vec<PathBuf>) {
@@ -968,6 +1003,11 @@ impl App {
             if let Some(p) = list.into_iter().find(|p| files::is_image(p)) {
                 self.set.qr.logo = Some(p);
             }
+        } else if self.view == View::Tool(Tool::Color) && self.sheet.is_none() {
+            match list.into_iter().find(|p| files::is_image(p)) {
+                Some(p) => self.open_photo(p),
+                None => self.tell("Colors can only be picked from a picture."),
+            }
         } else if self.sheet.is_none() {
             self.add(list);
         }
@@ -975,9 +1015,14 @@ impl App {
     }
     pub fn add_links(&mut self, s: &str) -> usize {
         let new: Vec<String> = download::links(s).into_iter().filter(|u| !self.links.iter().any(|l| l.url == *u && !matches!(l.state, State::Done(..)))).collect();
+        let mut ask = vec![];
         for url in &new {
             self.ids += 1;
-            self.links.push(Link { id: self.ids, url: url.clone(), title: String::new(), place: None, busy: "", note: String::new(), state: State::Idle, out: vec![] });
+            ask.push((self.ids, url.clone()));
+            self.links.push(Link { id: self.ids, url: url.clone(), title: String::new(), place: None, busy: "", note: String::new(), state: State::Idle, out: vec![], looking: self.awake, long: String::new(), img: None, tex: None });
+        }
+        if self.awake {
+            self.crew.peek(ask);
         }
         if !new.is_empty() {
             self.over = None;
@@ -1000,9 +1045,12 @@ impl App {
             let save = Policy { folder: dir, suffix: String::new() };
             let mut d = std::io::Cursor::new(vec![]);
             match i.write_to(&mut d, image::ImageFormat::Png).map_err(|e| e.to_string()).and_then(|_| save.save(d.get_ref(), "Pasted image", "png")) {
+                Ok(p) if self.view == View::Tool(Tool::Color) => self.open_photo(p),
                 Ok(p) => self.add(vec![p]),
                 Err(e) => self.tell(e),
             }
+        } else if let (View::Tool(Tool::Color), Some(c)) = (self.view, text.as_deref().and_then(wizlab_engine::color::read)) {
+            self.take_color(0, c);
         } else if let Some(t) = text {
             let n = self.add_links(&t);
             if n == 0 {
@@ -1018,7 +1066,10 @@ impl App {
             self.free(i.tex);
             self.free(i.seen);
         }
-        self.links.retain(|l| l.id != id);
+        if let Some(k) = self.links.iter().position(|l| l.id == id) {
+            let l = self.links.remove(k);
+            self.free(l.tex);
+        }
         if self.big.as_ref().is_some_and(|b| b.id == id) {
             self.unchoose();
         }
@@ -1085,24 +1136,18 @@ impl App {
         if v == View::Home {
             self.find_recent();
         }
+        self.keep_helper();
         self.follow();
         self.show_one();
     }
-    /// The recipe of the tool that is open.
+    /// What was chosen in the tool that is open.
     pub fn rec(&mut self) -> &mut Recipe {
-        if self.tool == Tool::Recipes {
-            if self.set.recipes.is_empty() {
-                self.set.recipes.push(Recipe { name: "My recipe".into(), ..Default::default() });
-            }
-            self.set.recipe = self.set.recipe.min(self.set.recipes.len() - 1);
-            return &mut self.set.recipes[self.set.recipe];
-        }
         self.set.tools.entry(self.tool).or_insert_with(|| first(self.tool))
     }
 
     pub fn run(&mut self, op: Op) {
         self.poke();
-        if self.sheet.is_some() && !matches!(op, Op::CloseSheet | Op::Install | Op::QuitNow | Op::DropRecipe | Op::ClearHistory | Op::Quit) {
+        if self.sheet.is_some() && !matches!(op, Op::CloseSheet | Op::Install | Op::QuitNow | Op::ClearHistory | Op::Quit) {
             return;
         }
         match op {
@@ -1113,7 +1158,7 @@ impl App {
             Op::Settings => self.go(View::Settings),
             Op::Hub => self.go(View::Hub),
             // the same pages as in the bar at the left, but each button has its own feel
-            Op::Card(i) => self.go([View::Tool(Tool::Recipes), View::Hub, View::Tool(Tool::Download)][i as usize % 3]),
+            Op::Card(i) => self.go([View::Tool(Tool::Qr), View::Hub, View::Tool(Tool::Download), View::Tool(Tool::Color)][i as usize % 4]),
             // a tool lies behind the page it was opened from
             Op::Leave => self.go(if self.rail_at() == 2 && self.view != View::Hub { View::Hub } else { View::Home }),
             Op::Look(i) => {
@@ -1141,7 +1186,8 @@ impl App {
             Op::Star(t) => {
                 if self.set.stars.contains(&t) { self.set.stars.retain(|s| *s != t) } else { self.set.stars.push(t) }
             }
-            Op::Add => self.wants.push(Want::Files(Ask::Files)),
+            Op::Color(c) => self.color_run(c),
+            Op::Add => self.wants.push(Want::Files(if self.view == View::Tool(Tool::Color) { Ask::Picture } else { Ask::Files })),
             Op::Folder => self.wants.push(Want::Files(Ask::Folder)),
             Op::Paste => self.wants.push(Want::Paste),
             Op::OpenFolder => {
@@ -1195,77 +1241,6 @@ impl App {
                     self.choose(ids[(k + if fwd { 1 } else { n - 1 }) % n]);
                 }
             }
-            Op::Recipe(i) => {
-                self.end_typing();
-                self.set.recipe = i as usize;
-                self.segs.clear();
-            }
-            Op::NewRecipe => {
-                self.end_typing();
-                if self.set.recipes.len() >= 40 {
-                    return self.tell("There is room for 40 recipes.");
-                }
-                let n = (1..).map(|n| if n == 1 { "New recipe".to_string() } else { format!("New recipe {n}") }).find(|n| !self.set.recipes.iter().any(|r| r.name == *n)).unwrap();
-                self.set.recipes.push(Recipe { name: n, steps: vec![Step::Resize(1920)], out: Out { format: Some(Format::WebP), ..Default::default() } });
-                self.set.recipe = self.set.recipes.len() - 1;
-                self.segs.clear();
-            }
-            Op::AskDropRecipe => {
-                let n = self.rec().name.clone();
-                let on = self.set.watching && self.set.watch_with == self.set.recipe;
-                self.sheet = Some(Sheet { title: format!("Delete “{n}”?"), text: format!("The recipe goes away; your pictures stay.{}", if on { " The watched folder stops too." } else { "" }), yes: "Delete", no: "Keep", op: Op::DropRecipe, danger: true });
-            }
-            Op::DropRecipe => {
-                self.sheet = None;
-                let k = self.set.recipe;
-                if k < self.set.recipes.len() {
-                    self.gone_recipe = Some((k, self.set.recipes.remove(k)));
-                    if self.set.watch_with == k {
-                        self.set.watching = false;
-                    }
-                    if self.set.watch_with > k {
-                        self.set.watch_with -= 1;
-                    }
-                    self.set.recipe = k.saturating_sub(1);
-                    self.keep_watch();
-                    self.segs.clear();
-                    self.tell("The recipe was deleted.");
-                    self.toast.as_mut().unwrap().op = Some(("Undo", Op::Undo));
-                }
-            }
-            Op::Undo => {
-                if let Some((k, r)) = self.gone_recipe.take() {
-                    let k = k.min(self.set.recipes.len());
-                    self.set.recipes.insert(k, r);
-                    self.set.recipe = k;
-                    if self.set.watch_with >= k && self.set.recipes.len() > 1 {
-                        self.set.watch_with += 1;
-                    }
-                    self.toast = None;
-                    self.segs.clear();
-                }
-            }
-            Op::AddStep(k) => {
-                let s = match k {
-                    0 => Step::Resize(1920),
-                    1 => Step::Social { to: 0, fit: Fit::Fill },
-                    2 => Step::Crop { ratio: 0, at: 0.5 },
-                    3 => Step::Turn { turns: 1, x: false, y: false },
-                    _ => Step::Mark(Mark::default()),
-                };
-                if self.rec().steps.len() < 12 {
-                    self.rec().steps.push(s);
-                }
-            }
-            Op::DropStep(k) | Op::LiftStep(k) => {
-                self.end_typing();
-                let s = &mut self.rec().steps;
-                let k = k as usize;
-                if k < s.len() {
-                    if matches!(op, Op::DropStep(_)) { drop(s.remove(k)) } else if k > 0 { s.swap(k, k - 1) }
-                }
-                self.segs.clear();
-            }
             Op::PickLogo(k) => self.wants.push(Want::Files(Ask::Logo(k))),
             Op::ClearLogo(k) => {
                 if let Some(Step::Mark(m)) = self.rec().steps.get_mut(k as usize) {
@@ -1280,7 +1255,6 @@ impl App {
                     self.tell("The QR code is on the clipboard.");
                 }
             }
-            Op::PickWatch => self.wants.push(Want::Files(Ask::Watch)),
             Op::PlayGif => {
                 let Some(b) = &mut self.big else { return };
                 if b.gif.is_some() || b.making {
@@ -1327,10 +1301,7 @@ impl App {
                     self.add_links(&e.from);
                 } else if let Some(p) = e.path.filter(|p| p.is_file()) {
                     self.go(View::Tool(t));
-                    // it is only opened; a recipe does not start by itself from here
-                    let at_once = std::mem::replace(&mut self.set.at_once, false);
                     self.add(vec![p]);
-                    self.set.at_once = at_once;
                 } else {
                     self.tell("This file was moved or deleted.");
                 }
@@ -1353,10 +1324,6 @@ impl App {
                     self.toast.as_mut().unwrap().till = self.now + 600.0;
                 }
             }
-            Op::RenewTools => {
-                self.tell("Updating the downloader…");
-                self.crew.renew();
-            }
             Op::CloseSheet => self.sheet = None,
             Op::Quit if self.batch.is_some() => self.sheet = Some(Sheet { title: "Stop the work and quit?".into(), text: "What is finished is kept. The rest is not made.".into(), yes: "Quit", no: "Go on", op: Op::QuitNow, danger: true }),
             Op::Quit | Op::QuitNow => self.close_down(),
@@ -1366,9 +1333,6 @@ impl App {
     pub fn close_down(&mut self) {
         if let Some(b) = &self.batch {
             b.halt.store(true, Relaxed);
-        }
-        if let Some((_, h)) = self.watch.take() {
-            h.store(true, Relaxed);
         }
         self.set.save();
         store::save_history(&self.history);
@@ -1382,6 +1346,9 @@ impl App {
             return;
         }
         let View::Tool(tool) = self.view else { return };
+        if tool == Tool::Color {
+            return;
+        }
         self.end_typing();
         self.toast = None;
         let halt = Halt::default();
@@ -1423,9 +1390,6 @@ impl App {
                 n
             }
             _ => {
-                if tool == Tool::Recipes && self.rec().steps.is_empty() && self.rec().out.format.is_none() && self.rec().out.most == 0 && self.rec().out.names.is_empty() {
-                    return self.tell("This recipe does nothing yet. Add a step.");
-                }
                 let r = if tool.is_recipe() || tool == Tool::Rename { self.rec().clone() } else { Recipe::default() };
                 let again = self.shown().all(|i| matches!(i.state, State::Done(..)));
                 let mut list = vec![];
@@ -1478,39 +1442,16 @@ impl App {
         match ask {
             Ask::Files => self.add(list),
             Ask::Folder => self.set.folder = p,
-            Ask::Watch => {
-                self.set.watch = Some(p);
-                (self.set.watching, self.set.watch_with) = (true, self.set.recipe);
-                self.keep_watch();
-            }
             Ask::Logo(k) => {
                 if let Some(Step::Mark(m)) = self.rec().steps.get_mut(k as usize) {
                     m.logo = Some(p);
                 }
             }
             Ask::QrLogo => self.set.qr.logo = Some(p),
+            Ask::Picture => self.open_photo(p),
         }
         self.poke();
     }
-    /// Begins or ends looking at the folder, as the settings say.
-    pub fn keep_watch(&mut self) {
-        let want = self.set.watch.clone().filter(|_| self.set.watching);
-        if self.watch.as_ref().map(|w| &w.0) != want.as_ref() {
-            if let Some((_, h)) = self.watch.take() {
-                h.store(true, Relaxed);
-            }
-            if let Some(p) = want {
-                if !p.is_dir() {
-                    self.set.watching = false;
-                    return self.tell("The watched folder is gone. Choose it again in the recipe.");
-                }
-                let h = Halt::default();
-                self.crew.watch(p.clone(), h.clone());
-                self.watch = Some((p, h));
-            }
-        }
-    }
-
     /* ───────── choices ───────── */
 
     pub fn pick_of(&mut self, st: u8, k: Key) -> usize {
@@ -1531,6 +1472,13 @@ impl App {
             Key::SoundKind => download::Kind::ALL.iter().position(|v| *v == s.kinds.1).unwrap_or(3),
             Key::Lines => at(&LINES, s.how.lines),
             Key::Subs => SUBS.iter().position(|v| *v == s.how.subs).unwrap_or(0),
+            Key::ColorTab => s.color.tab as usize,
+            Key::ColorInks => s.color.inks as usize,
+            Key::ColorGoal => s.color.goal as usize,
+            Key::ColorSide => s.color.side as usize,
+            Key::ColorFamily => s.color.family as usize,
+            Key::ColorFrom => s.color.from as usize,
+            Key::ColorKind => s.color.kind as usize,
             Key::QrKind => s.qr.kind as usize,
             Key::QrInk => s.qr.ink as usize,
             Key::QrRound => s.qr.round as usize,
@@ -1574,6 +1522,13 @@ impl App {
             Key::SoundKind => (s.kinds.1, s.how.kind) = (download::Kind::ALL[i], download::Kind::ALL[i]),
             Key::Lines => s.how.lines = LINES[i],
             Key::Subs => s.how.subs = SUBS[i].into(),
+            Key::ColorTab => self.pick_tab(i as u8),
+            Key::ColorInks => s.color.inks = i == 1,
+            Key::ColorGoal => s.color.goal = i as u8,
+            Key::ColorSide => s.color.side = i as u8,
+            Key::ColorFamily => (s.color.family, self.scroll) = (i as u8, 0.0),
+            Key::ColorFrom => s.color.from = i as u8,
+            Key::ColorKind => s.color.kind = i as u8,
             Key::QrKind => s.qr.kind = i as u8,
             Key::QrInk => s.qr.ink = i as u8,
             Key::QrRound => s.qr.round = i == 1,
@@ -1602,13 +1557,12 @@ impl App {
     }
     pub fn flag(&mut self, st: u8, k: Key) -> bool {
         match k {
-            Key::AtOnce => self.set.at_once,
-            Key::Watching => self.set.watching && self.set.watch_with == self.set.recipe,
             Key::GifForever => self.set.gif.2,
             Key::VidSound => self.set.video.2,
             Key::Playlist => self.set.how.playlist,
             Key::Part => self.set.how.part.is_some(),
             Key::QrHidden => self.set.qr.hidden,
+            Key::ColorGroup => self.set.color.skip & self.export_bit(st) == 0,
             Key::Updates => self.set.updates,
             _ => match (k, self.rec().steps.get(st as usize)) {
                 (Key::MirrorX, Some(Step::Turn { x, .. })) => *x,
@@ -1619,20 +1573,12 @@ impl App {
     }
     fn flip(&mut self, st: u8, k: Key) {
         match k {
-            Key::AtOnce => self.set.at_once = !self.set.at_once,
-            Key::Watching => {
-                let on = self.flag(st, k);
-                if !on && self.set.watch.is_none() {
-                    return self.wants.push(Want::Files(Ask::Watch));
-                }
-                (self.set.watching, self.set.watch_with) = (!on, self.set.recipe);
-                self.keep_watch();
-            }
             Key::GifForever => self.set.gif.2 = !self.set.gif.2,
             Key::VidSound => self.set.video.2 = !self.set.video.2,
             Key::Playlist => self.set.how.playlist = !self.set.how.playlist,
             Key::Part => self.set.how.part = if self.set.how.part.is_some() { None } else { Some((0.0, 30.0)) },
             Key::QrHidden => self.set.qr.hidden = !self.set.qr.hidden,
+            Key::ColorGroup => self.set.color.skip ^= self.export_bit(st),
             Key::Updates => self.set.updates = !self.set.updates,
             _ => match (k, self.rec().steps.get_mut(st as usize)) {
                 (Key::MirrorX, Some(Step::Turn { x, .. })) => *x = !*x,
@@ -1645,6 +1591,7 @@ impl App {
         match (k, st) {
             (Key::Quality, _) => (self.rec().out.quality as f32 - 10.0) / 90.0,
             (Key::VidQuality, _) => self.set.video.3,
+            (Key::ColorMix | Key::ColorLight, _) => self.color_level(st, k),
             (Key::CutFrom | Key::CutTo, _) => self.cut_now().map_or(0.0, |(a, b, all)| (if k == Key::CutFrom { a } else { b } / all) as f32),
             (Key::MarkSize, _) => self.mark_of(st).map_or(0.0, |m| m.size),
             (Key::MarkStrength, _) => self.mark_of(st).map_or(0.0, |m| m.strength),
@@ -1658,6 +1605,7 @@ impl App {
         let v = v.clamp(0.0, 1.0);
         match k {
             Key::Quality => self.rec().out.quality = (10.0 + v * 90.0).round() as u8,
+            Key::ColorMix | Key::ColorLight => self.slide_color(st, k, v),
             Key::VidQuality => self.set.video.3 = (v * 20.0).round() / 20.0,
             Key::CutFrom | Key::CutTo => {
                 if let Some((_, _, all)) = self.cut_now() {
@@ -1717,7 +1665,6 @@ impl App {
             Key::Names => self.rec().out.names.clone(),
             Key::First => self.rec().out.first.to_string(),
             Key::MarkText => self.mark_of(st).map_or(String::new(), |m| m.text.clone()),
-            Key::RecipeName => self.rec().name.clone(),
             Key::SplitCount => self.set.split.0.to_string(),
             Key::SplitWide => self.set.split.1.to_string(),
             Key::VidMb => num((self.set.video.0 / 1_000_000) as u32),
@@ -1731,7 +1678,8 @@ impl App {
             Key::QrPhone => self.set.qr.phone.clone(),
             Key::QrMessage => self.set.qr.message.clone(),
             Key::Suffix => self.set.suffix.clone(),
-            Key::Find | Key::Hist | Key::Links => self.fields.get(&(st, k)).map_or(String::new(), |f| f.text.clone()),
+            Key::ColorCode => self.color_at(st).to_string(),
+            Key::Find | Key::Hist | Key::Links | Key::ColorFind => self.fields.get(&(st, k)).map_or(String::new(), |f| f.text.clone()),
             _ => String::new(),
         }
     }
@@ -1752,7 +1700,6 @@ impl App {
                     m.text = s.into();
                 }
             }
-            Key::RecipeName => self.rec().name = s.into(),
             Key::SplitCount => self.set.split.0 = n(1, 100).unwrap_or(1),
             Key::SplitWide => self.set.split.1 = n(16, 20_000).unwrap_or(1080),
             Key::VidMb => self.set.video.0 = n(1, 100_000).map_or(0, |v| v as u64 * 1_000_000),
@@ -1766,6 +1713,12 @@ impl App {
                     self.set_cut(k == Key::CutFrom, t);
                 }
             }
+            Key::ColorCode => {
+                if let Some(c) = wizlab_engine::color::read(s) {
+                    self.set_color(st, c);
+                }
+            }
+            Key::ColorFind => self.scroll = 0.0,
             Key::QrLink => self.set.qr.link = s.into(),
             Key::QrWifi => self.set.qr.wifi = s.into(),
             Key::QrPass => self.set.qr.pass = s.into(),
@@ -1790,6 +1743,9 @@ impl App {
             return;
         }
         self.end_typing();
+        if k == (0, Key::ColorCode) {
+            self.keep_color();
+        }
         let s = self.words(k.0, k.1);
         self.fields.insert(k, Field::with(&s));
         self.typing = Some(k);
@@ -1798,7 +1754,7 @@ impl App {
     pub fn end_typing(&mut self) {
         if let Some(k) = self.typing.take() {
             self.wants.push(Want::Typing(false));
-            if !matches!(k.1, Key::Find | Key::Hist | Key::Links) {
+            if !matches!(k.1, Key::Find | Key::Hist | Key::Links | Key::ColorFind) {
                 self.fields.remove(&k);
             } else if let Some(f) = self.fields.get_mut(&k) {
                 f.go(f.text.len(), false);
@@ -1852,11 +1808,13 @@ impl App {
                 'o' => Op::Add,
                 'f' => Op::Find,
                 '1' => Op::Home,
-                '2' => Op::Open(Tool::Recipes),
+                '2' => Op::Open(Tool::Qr),
                 '3' => Op::Hub,
                 '4' => Op::Open(Tool::Download),
-                '5' => Op::History,
-                '6' | ',' => Op::Settings,
+                '5' => Op::Open(Tool::Color),
+                '6' => Op::History,
+                '7' | ',' => Op::Settings,
+                'z' if self.view == View::Tool(Tool::Color) => Op::Color(ColorOp::Back),
                 'q' => Op::Quit,
                 'v' => Op::Paste,
                 'r' => Op::Run,
@@ -1913,6 +1871,19 @@ impl App {
                         self.run(Op::ClearFind);
                         self.run(Op::Open(t));
                     }
+                }
+                Press::Enter if k.1 == Key::ColorCode => {
+                    let t = f.text.clone();
+                    match self.guess(&t) {
+                        Some(c) => self.set_color(k.0, c),
+                        None if t.trim().is_empty() => {}
+                        None => self.tell("Enter a color like #70E6D2, rgb(112, 230, 210), hsl(170, 70%, 67%) or a name like Coral."),
+                    }
+                    self.end_typing();
+                }
+                Press::Esc if k.1 == Key::ColorFind => {
+                    self.fields.remove(&k);
+                    self.end_typing();
                 }
                 Press::Enter => self.end_typing(),
                 Press::Esc if matches!(k.1, Key::Find | Key::Hist) => self.run(Op::ClearFind),
@@ -1997,6 +1968,9 @@ impl App {
             self.rest = self.now;
         }
         self.mo.glow.to = 1.0;
+        if self.pressed.is_none() {
+            self.look_closer(hot, x, y);
+        }
         if let Some(a) = self.pressed {
             self.drag(a, x);
         }
@@ -2006,7 +1980,13 @@ impl App {
         let ui = self.u();
         (ui.at, ui.hot) = ((-1e3, -1e3), None);
         self.mo.glow.to = 0.0;
+        self.aim(None, false);
         self.poke();
+    }
+    /// The lens follows the pointer over the picture that colors are picked from.
+    fn look_closer(&mut self, hot: Option<Act>, x: f32, y: f32) {
+        let at = self.u().zones.iter().find(|z| hot == Some(Act::Picture) && z.act == Act::Picture).map(|z| (z.r, x, y));
+        self.aim(at, false);
     }
     pub fn press(&mut self) {
         let (x, y) = self.u().at;
@@ -2016,7 +1996,8 @@ impl App {
         self.u().held = act;
         self.pressed = act;
         self.rest = NEVER;
-        if !matches!(act, Some(Act::Type(..))) {
+        // a color that is offered while its name is typed is still there when the button is let go
+        if !matches!(act, Some(Act::Type(..) | Act::Do(Op::Color(ColorOp::Take(..))))) {
             self.end_typing();
         }
         match act {
@@ -2040,7 +2021,10 @@ impl App {
                     self.fields.insert((s, k), f);
                 }
             }
-            Some(a @ (Act::Slide(..) | Act::TrimFrom | Act::TrimTo | Act::TrimAll)) => {
+            Some(a @ (Act::Slide(..) | Act::TrimFrom | Act::TrimTo | Act::TrimAll | Act::Wheel | Act::Picture)) => {
+                if matches!(a, Act::Wheel | Act::Picture | Act::Slide(_, Key::ColorMix)) {
+                    self.keep_color();
+                }
                 self.grab = (x, y);
                 self.drag(a, x);
             }
@@ -2051,7 +2035,10 @@ impl App {
     fn drag(&mut self, a: Act, x: f32) {
         let Some(r) = self.u().zones.iter().rev().find(|z| z.act == a).map(|z| z.r) else { return };
         match a {
+            Act::Slide(s, Key::ColorLight) => self.slide(s, Key::ColorLight, (x - r.x - 14.0) / (r.w - 28.0).max(1.0)),
             Act::Slide(s, k) => self.slide(s, k, (x - r.x - 10.0) / (r.w - 20.0).max(1.0)),
+            Act::Wheel => { let y = self.u().at.1; self.turn_wheel(r, x, y) }
+            Act::Picture => { let y = self.u().at.1; self.aim(Some((r, x, y)), true) }
             Act::Type(s, k) => {
                 if let Some(mut f) = self.fields.remove(&(s, k)) {
                     let to = self.u().caret_at(&f, x);
@@ -2116,6 +2103,7 @@ impl App {
         let on = self.u().zones.iter().rev().filter(|z| z.r.has(x, y)).find_map(|z| match z.act { Act::Page => Some(true), Act::Wall | Act::CloseMenu => Some(false), _ => None });
         if on == Some(true) {
             self.scroll = (self.scroll + dy).clamp(0.0, self.most);
+            self.pad.hide_lens();
             self.rest = NEVER;
             self.poke();
         }
@@ -2125,7 +2113,6 @@ impl App {
         match held.or(self.u().hot) {
             Some(Act::Type(..)) => Cursor::Text,
             Some(Act::Slide(..) | Act::TrimFrom | Act::TrimTo) => Cursor::Sideways,
-            Some(Act::Do(_) | Act::Pick(..) | Act::Flip(..) | Act::Bump(..) | Act::Menu(..)) if cfg!(windows) => Cursor::Hand,
             _ => Cursor::Arrow,
         }
     }
@@ -2133,6 +2120,9 @@ impl App {
     /* ───────── drawing ───────── */
 
     pub fn build(&mut self) {
+        if self.view == View::Tool(Tool::Color) {
+            self.need_wheels();
+        }
         let mut ui = self.ui.take().expect("one frame at a time");
         for _ in 0..4 {
             (ui.d.text.stale, self.relay) = (false, false);
@@ -2165,12 +2155,17 @@ impl App {
         for (id, i) in list {
             self.put(id, &i);
         }
+        let list: Vec<(u32, DynamicImage)> = self.links.iter().filter_map(|l| Some((l.tex?.id, l.img.clone()?))).collect();
+        for (id, i) in list {
+            self.put(id, &i);
+        }
         if let (Some(l), Some(i)) = (self.logo, flasks()) {
             l.iter().zip(&i).for_each(|(l, i)| { self.put(l.id, i); });
         }
         if let (Some(t), Some(i)) = (self.qr, self.qr_img.clone()) {
             self.put(t.id, &i);
         }
+        self.color_photos();
         // the rest is made anew
         if let Some(id) = self.big.as_ref().map(|b| b.id) {
             self.choose(id);

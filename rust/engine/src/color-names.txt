@@ -1,0 +1,2240 @@
+FFFFFF*White
+FFFFF0*Ivory
+FDFFF5 Milk
+FDFDFE Pale gray
+FFFFE4 Off white
+FFFFE0*Light yellow
+FFFFDD Parmesan
+F5FFFA*Mint cream
+FFFEE4 Buttermilk
+FFFFD4 Eggshell
+F0FFFF*Azure
+FFFAFA*Snow
+F6FFE8 Milk foam
+FEFFCA Ecru
+FFFAF0*Floral white
+FFFFC2 Cream
+F0FFF0*Honeydew
+FFFCDA Cheesecake
+FFFFB6 Creme
+FFF9E4 Magnolia
+FFFEB6 Light beige
+F8F8FF*Ghost white
+FFFFAA Ginger lemon tea
+F8FAEE Enoki
+E0FFFF*Light cyan
+FFFACD*Lemon chiffon
+FFF8DC*Cornsilk
+FFF5EE*Seashell
+FFFF84 Pale yellow
+FFF4F2 Very light pink
+FFFF81 Butter
+F0F8FF*Alice blue
+FEFCAF Parchment
+FAFAD2*Light goldenrod yellow
+FFFF7E Banana
+FEFF7F Faded yellow
+FDF5E6*Old lace
+D7FFFE Ice blue
+FFFE71 Pastel yellow
+E7FAFA Calm waters
+D6FFFE Very pale blue
+D5FFFF Very light blue
+FDFF63 Canary
+F5F5F5*White smoke
+FFFD78 Custard
+D6FFFA Ice
+FFFD74 Butter yellow
+FDFF52 Lemon
+FFFF31 Daffodil
+FFF0F5*Lavender blush
+FFFF00*Yellow
+F6F4F1 White chalk
+FDFF38 Lemon yellow
+FFFE40 Canary yellow
+FCFC81 Yellowish tan
+F6F1FE Cloud break
+FFFA86 Manila
+FFF7AD Banana milk
+D0FEFE Pale blue
+FFFD37 Sunshine yellow
+FDF5C4 Fondue
+FAFE4B Banana yellow
+FFFD01 Bright yellow
+F5F5DC*Beige
+DDFFCC Herbal vapors
+CAFFFB Light light blue
+FFF4BB Jasmine
+F5F9AD Yellow chalk
+F9F2DE Painter's canvas
+F3F2ED Pearl white
+FFEBFA Strawberry bonbon
+FAF0E6*Linen
+EEF9C1 Kiwi kiss
+FEF69E Buff
+FFEFDD Delicate seashell
+EAF5E7 Floaty bubble
+FFEFD5*Papaya whip
+C4FFF7 Eggshell blue
+F5F3CE Moon glow
+DDFFAA Lime mist
+FFF917 Sunny yellow
+FCF0CA Vanilla cake
+EEFF11 High voltage
+EFF0F0 Snowflake
+FFF39A Dark cream
+F2F0E7 Whipped cream
+FFEAEB Pink lemonade
+FCF679 Straw
+F9EDE2 Alpaca
+FFF0B2 Creamy lemon
+D1FFBD Very light green
+B7FFFA Pale cyan
+FAF0BE Blond
+FFF0A4 Buttered popcorn
+E6F2EA Bath bubbles
+E8EFF8 First snow
+F6EED5 Moonlight
+FFEBCD*Blanched almond
+C3FBF4 Duck egg blue
+F0EEE4 Marshmallow
+F6EED1 Mayonnaise
+E4F3E0 Mojito
+B8FFEB Pale aqua
+FAEAE2 Dogwood
+FAEBD7*Antique white
+F3EFCD Clotted cream
+DFFF4F Tennis ball
+F3E9F7 Perfume haze
+CFFDBC Very pale green
+EFEDE6 Salt
+BFFFCF Eau de Nil
+FBEEAC Light tan
+FFE3F4 Bunny tail
+F9F525 Golden ginkgo
+F5EBD8 White sand
+DDFF00 Lime zest
+E5EDF1 Morning mist
+FFE8C3 Candle glow
+FFE4E1*Misty rose
+F8EACA Gin fizz
+EEEBE2 Coconut milk
+FBF073 Witch hazel
+D4F1F9 Water
+FFE8BB Gold buttercup
+F5EDB2 Sunbeam
+EFEBD8 Warm white
+DFF1D6 Hint of mint
+FDEE73 Sandy yellow
+F1F458 Buttercup glow
+EAEAEA Plaster
+BDF6FE Pale sky blue
+F1EFA6 Pale canary
+F1E8DF Gardenia
+FDEA9F Eggnog
+F0E5F5 Holographic lavender
+FFEE44 Hollandaise
+D2F2E7 Minty fresh
+B6FFBB Light mint
+BEFDB7 Celadon
+E6F2A2 Light khaki
+CCFD7F Light yellow green
+F1F33F Off yellow
+C2FF89 Light yellowish green
+EEEEAA Pollen
+FFEE11 Lemon curd
+B2F8F8 Ice citadel
+FFE4C4*Bisque
+CFFF04 Neon yellow
+EAE9E0 Polar bear
+AAFFCC Neo mint
+DAEEE6 Shattered ice
+F5E6D3 Shortbread
+DCF1C7 Green glint
+D0FE1D Lime yellow
+FBE8A8 Bleached sunflower
+C4FE82 Light pea green
+FBE0E8 Watermelon mousse
+E6E6FA*Lavender
+FFE5AD Pale peach
+C1FD95 Celery
+FFE4B5*Moccasin
+FBEC5D Corn
+9CFAFF Eternal winter
+F1E4E1 Hint of pink
+D6EAFC Cloudless
+ECEABE White asparagus
+FDDFDA Pink glitter
+CDFD02 Greenish yellow
+D6F0CD Snowy mint
+B0FF9D Pastel green
+A7FFB5 Light seafoam green
+DFEADE Hint of green
+CAF0E5 Caribbean
+AAFFAA Creamy mint
+ECE6D4 Mascarpone
+F8E2CA Acropolis
+B9FF66 Light lime green
+BEFD73 Pale lime
+E0E6F0 Radiant moon
+FFE39B Crème brûlée
+F2E5BF Creamy vanilla
+F6DFE0 Hint of red
+D7ECD9 Silky mint
+DDEDBD Mellow mint
+8CFFDB Light aqua
+A0FEBF Light seafoam
+D2EAF1 Ice cold
+C0FA8B Pistachio
+CEF0CC Pastel mint
+FFD9E7 Strawberry milk
+D0EED7 Jade palace
+EEE8AA*Pale goldenrod
+EBE5D0 Cauliflower
+BFFE28 Lemon lime
+FFE29B Couscous
+D8F19C Creamy avocado
+FFDDC7 Coral kiss
+CEECE7 Spa
+FFDADC Strawberry blonde
+F6E3B4 Flan
+B2FBA5 Light pastel green
+F3E5AB Vanilla
+E5E4E2 Platinum
+B1FC99 Pale light green
+B1FF65 Pale lime green
+F3E4B3 Meringue
+F0E3C7 White chocolate
+BDF8A3 Tea green
+E6E5D6 Tofu
+CBF85F Pear
+9FFEB0 Mint
+AEFF6E Key lime
+F3DFD7 Angel wing
+E8ED69 Honeysuckle
+FFE36E Yellow tan
+FFDEAD*Navajo white
+F4DAF1 Grape taffy
+D9E7E3 Icelandic winter
+C4ECF0 Icy breeze
+E8E0E9 Bubble bath
+A6FBB2 Light mint green
+F6E491 Beekeeper
+7FFFD4*Aquamarine
+DAE4EE Iceberg
+FCDFA4 Honey bee
+EFE0CD Buttercream
+F0E68C*Khaki
+AEFD6C Light lime
+ADFF2F*Green yellow
+F6DBD8 Rosewater
+BCF5A6 Washed out green
+FFDAB9*Peach puff
+F2E2A4 Sugar cookie
+F8E462 Goldfinch
+EFE499 Lemonade
+F6E199 Lemon meringue
+E9E0D4 Mountain peak
+FED0FC Pale mauve
+D3E5EB Ocean breeze
+8FFF9F Mint green
+D7E7D0 Peppermint
+A8FF04 Electric lime
+CAE8E8 Tropical mist
+FCE166 Sand yellow
+F5DEB3*Wheat
+BEEDDC Fresh breeze
+8CFF9E Baby green
+FBD8CC Twinkle pink
+EAE0C8 Pearl
+F2DEBC Cameo
+F9E176 Sweet corn
+F7E504 Eternal summer
+90FDA9 Foam green
+DDE3D5 Water lily
+EFE1A7 French vanilla
+AFEEEE*Pale turquoise
+F0DBD5 Porcelain blush
+F7DDAA Dumpling
+41FDFE Bright cyan
+FFD8B1 Light peach
+7BFDC7 Light aquamarine
+00FFFF*Cyan
+00FFFF*Aqua
+DDDFE8 Delicate cloud
+FDDE6C Pale gold
+9DFF00 Bright yellow green
+98FB98*Pale green
+FFDF22 Sun yellow
+DBE0E1 Drifting cloud
+EDDCC8 Almond
+F0E093 Cheesy frittata
+F8DE7F Mellow dandelion
+B6ECDE Water leaf
+FEDF08 Dandelion
+CCE2F3 Salty ice
+0FFEF9 Bright turquoise
+CBE4E7 Wave splash
+F7D5D4 Ballet
+EED5EE Scented spring
+B0EFCE Seafoam splashes
+11FFEE Ice temple
+98EFF9 Robin's egg blue
+89F5E3 Turquoise pearl
+8AF1FE Shallow water
+CFE8B6 Frozen forest
+C2F177 Cucumber milk
+F6CEFC Very light purple
+FFCFDC Pale pink
+E5DAE1 Violet vapor
+FDDC5C Light gold
+8CFD7E Easter green
+E2DCD7 Marble quarry
+FFCBEE Puff of pink
+E3DDCC Fossil stone
+D2DEF2 Puffy cloud
+7EFBB3 Light blue green
+FEDC39 Traffic yellow
+00FFE5 Vibrant mint
+76FDA8 Light bluish green
+DEDFC9 Sip of mint
+FDD792 Evening glow
+EADAC6 Oatmeal cookie
+ADF802 Lemon green
+D3E1D3 Misty marsh
+EFDBA7 Tortilla
+EECFFE Pale lavender
+FAD6A5 Prosecco
+FCD975 Golden coin
+EFDAAE Vinaigrette
+8FFE09 Acid green
+DCDCDC*Gainsboro
+E8DBBD Biscuit dough
+53F6FF Frozen turquoise
+BBEE99 Sweet mint pesto
+BCECAC Light sage
+EFDE74 Lightning bug
+E1DDBF Silver fern
+FFDA03 Sunflower yellow
+FADA5F Naples yellow
+A6E7FF Fresh air
+80F9AD Seafoam
+FFD766 Yuzu marmalade
+F6DD34 Angel's trumpet
+FFD84D Tuscan sun
+F1D99F Pie crust
+F5D893 Poached egg
+AEE4FF Frozen landscape
+C2E1EC Cotton clouds
+CFDAFB Icy plains
+00FFCC Plunge pool
+7FFF00*Chartreuse
+C2E2E3 Cold wave
+7AF9AB Seafoam green
+C0F000 Leafy lemon
+F7D788 Pancake
+D0DCE8 Blue silk
+CEE1C8 Endive
+87FD05 Bright lime
+F3D3BF Maiden's blush
+FFD479 Cantaloupe
+EBD5CA Blushing coconut
+9AF764 Light grass green
+A3EFB8 Ultra mint
+DEDACD Oat milk
+F2CFDC Ballerina
+F1DA7A Sandy
+88EEEE Bath water
+E2DCAB Virgin olive oil
+7EF4CC Light turquoise
+F9D857 Lemon zest
+FFCDB9 Dainty peach
+FFD700*Gold
+E7E04E Dragon's gold
+EEDC5B Dull yellow
+E5D7C4 Sandcastle
+2AFEB7 Greenish cyan
+EBD999 Ivory buff
+DBD8DA Urban snowfall
+0BF9EA Bright aqua
+F7CDCE Strawberry ripple
+BBDDFF Broad daylight
+B3E8C2 Glaucous green
+FDD630 Banana pepper
+EBDE31 Golden fizz
+FFD182 Bread and butter
+56FCA2 Light green blue
+CBDCE2 Sea foam mist
+ECCEE5 Sweet dreams
+CFE838 Lime fizz
+E1D9B8 Sesame seed
+E9D7AB Beeswax
+BEE7A5 Pastel pea
+F4D493 Instant noodles
+E2D7C1 Garlic clove
+FFD34E Golden goose
+F7CFB4 Royal milk tea
+05FFA6 Bright sea green
+EDC8FF Light lilac
+7CFC00*Lawn green
+E0D7C6 Bone
+EAD988 Pineapple whip
+73FA79 Flora
+C0E2C5 Sugar mint
+F7D560 Light mustard
+6DEDFD Robin's egg
+E4CBFF Pale lilac
+63F7B4 Light greenish blue
+65FE08 Bright lime green
+DDDD88 Garlic toast
+FFCE81 Egg yolk
+FFCF73 Banana bread
+B4DFED Polar wind
+FBCD9F Apricot sherbet
+E4D4BE Bread crumb
+D6D7D2 Fog
+E1D2D5 Secret blush
+FFC5CB Light rose
+A3E3ED Blizzard blue
+AFE3D6 Ice cube
+E7D3B7 Dust storm
+FFC7B9 Peach fuzz
+B2EC5D Inchworm
+B0E0E6*Powder blue
+00FF7F*Spring green
+E3D3BF Oyster
+D1DAC0 Zen garden
+01F9C6 Bright teal
+E3D1CC China silk
+00FBB0 Greenish turquoise
+4EFD54 Light neon green
+B8E0D0 Jade sea
+AADDFF Droplet
+E9D2AC Champagne
+C5D8E9 Snowy summit
+AEE0E4 Opal
+F7D07A Popcorn
+E3D2C0 Sand dune
+A0E5D9 Sea glass teal
+B1E2CB Quiet jade
+F9CBA0 Chai latte
+AAEE22 Sour apple candy
+F3D085 Macaroni
+F1C9CC Salmon flush
+F6C8C1 Millennial pink
+EAD665 King's yellow
+FACF58 Rubber ducky
+B1DBF5 Endless horizon
+00FF55 Cathode green
+25FF29 Hot green
+FFC985 Torchlight
+90EE90*Light green
+FFCB5D Nacho
+FFC0CB*Pink
+E8CFB1 Sugar cookie crust
+40FD14 Poison green
+C1E613 Sour green
+9CEF43 Kiwi
+ECD540 Sandstorm
+FFCD01 Sunflower island
+F4C9B1 Bellini
+0CFF0C Neon green
+D3D3D3*Light gray
+08FF08 Fluorescent green
+00FA9A*Medium spring green
+EDCCB3 Cashew nut
+01FF07 Bright green
+00FF00*Lime
+F4D054 Maize
+FDC1C5 Pale rose
+DDD3AE Stardust
+DBD0CA Mushroom risotto
+FFBCD9 Cotton candy
+C9D1EF Frozen periwinkle
+EBC9C6 Fairy floss
+C6D8C7 Marsh fog
+B7E1A1 Light gray green
+DFC5FE Light lavender
+E3CDC2 Humble blush
+96E2E1 Aqua fiesta
+FFBADF Bubblegum heart
+FFC863 Honeypot
+F5C1D5 Cherry blossom
+20F986 Wintergreen
+EECC99 Hummus
+A8E4A0 Grape green
+DDCFBC Malt
+21FC0D Electric green
+EBCD95 Sunlight
+D2D1CD Concrete
+FFC66E Chanterelle
+1BFC06 Highlighter green
+E4CF99 Honeycomb glow
+F6CD23 Pot of gold
+F7C5A0 Shrimp toast
+EAD151 New gold
+FFC82A Bumblebee
+E2C9CE Perfume cloud
+FFBACD Pastel pink
+BFD6D1 Aquatic edge
+CCD0DA Steam bath
+1EF876 Spearmint
+2CFA1F Radioactive green
+D2DB32 Bitter lemon
+FFBCBC Peach scone
+ADD8E6*Light blue
+F3CA6C Golden lion
+ECC5C0 Rose haze
+90E4C1 Light teal
+E1CCAF Macadamia
+EACE6A Dune crest
+0BF77D Minty green
+E9C4CC Light blush
+F2C975 Pastel de nata
+D2CFC4 Silver birch
+CFCBE5 Foggy plateau
+EEC0D2 Guava glow
+FEC615 Golden yellow
+FFB7CE Baby pink
+C0D0E6 Misty mountains
+E5CAA4 Caramel mousse
+FFC512 Sunflower
+E2CC9C Prairie land
+FFC355 Orange delight
+CFCFC4 Pastel gray
+CFD1B2 Bitter melon
+96DFCE Beach glass
+FFC16C Solar storm
+EFC87D Mille-feuille
+DEC6D3 Matte lilac
+A7D8DE Crystal
+BBCFEF Frost fairy
+EFCC00 Munsell yellow
+CBCECF Whisper of smoke
+F5B9D8 Manga pink
+B7D2E3 Delicate ice
+C6CEDA Steel mist
+04F489 Turquoise green
+FFB6C1*Light pink
+FFBB99 Cream puff
+DAC9B9 Tapioca
+FFB2D0 Powder pink
+EFC488 Honeyed glow
+B5D2D8 Subtle breeze
+F6C362 Sunset gold
+88DDDD Cold blue
+A5D8CD Whirlpool
+E5BDDF Blackberry yogurt
+BECEDB Winter scene
+E8C690 Molten gold
+EFC47F Polenta
+F7C34C Creamy sweet corn
+BBDD00 High grass
+B4D5BD Frosted fir
+D8CAA9 Fiji sands
+BDDA57 June bud
+E2CA76 Sand
+C1C6FC Light periwinkle
+E2CA73 Dijon mustard
+F4B6D1 Pink marshmallow
+FFBA80 Goose bill
+CFC9C7 Warm ashes
+A2CFFE Baby blue
+FCC006 Marigold
+EEC701 Yolk
+AACCFF Night snow
+EFB6D8 Soft cashmere
+FFBD31 Vibrant honey
+E0C5A1 Fortune cookie
+FFBB4D Mango latte
+8EE53F Kiwi green
+C6D624 Lime twist
+E2C779 Waffle cone
+FFAADD Fresh gum
+B0DD16 Yellowish green
+CAD175 Fool's gold
+C9D179 Greenish beige
+DDCA69 Pirate treasure
+CBC9C0 Quill gray
+D6C6B4 Café latte
+FDB0C0 Soft pink
+ABCDEE Andromeda blue
+CBCAB6 Tropical fog
+CEC3DD Lavender bliss
+C8C8CC Nimbus cloud
+D8BFD8*Thistle
+FFBB00 Nacho cheese
+44DDFF Splashing wave
+FDB2AB Peach bud
+BED565 Glow worm
+94D4E4 Infinity pool
+F3BC80 Majestic dune
+E9C180 Freshly baked
+EBC263 French fry
+D4C990 Golden mist
+F4B3C2 Ibis
+F7BC5C Fizzy peach
+B7C9E2 Light blue gray
+AFD77F Wasabi
+E2BEB4 Muddy rose
+AFCBE5 Featherbed
+F5BF03 Golden
+DEBCCD Creamy berry
+FFB19A Pale salmon
+E3BCBC Soft blush
+2FEF10 Vivid green
+E6BF95 Laksa
+D4CB60 Quince
+EBB9AF Salmon glow
+22DDFF Vaporwave blue
+E9AEF2 Candy dreams
+AEC9EA Breeze
+CAC0E1 Digital lavender
+EEBB88 Baba ganoush
+E8B5CE Sweet lilac
+CFC5AF Pistachio shell
+65DCD6 Hammam blue
+BCC8CC Distant hills
+A5D785 Feijoa
+A5CED5 Wave
+D6B4FC Light violet
+F3B68E Peach taffy
+98D98E Leek
+C4C5C6 Weathered stone
+EDB2C4 Fallen blossoms
+C0CBA1 Seedling
+FBB736 Glowing lantern
+40E0D0*Turquoise
+F6BA25 Glistening dawn
+BCCAB3 Bok choy
+FFB07C Peach
+8ECCFE Clear sky
+FFB16D Apricot
+EEBE1B Radiant sunrise
+CDB7FA Violet heaven
+F7B572 Jambalaya
+87CEFA*Light sky blue
+DCC61F Paella
+F5B57B Sunburst
+FFB162 Burning flame
+B1D27B Pale olive green
+F7B28B Peach velour
+F7B565 Peanut butter biscuit
+CCCC11 Golden harvest
+D0C678 Muted lime
+D5C0A1 Dune
+FEB308 Amber
+94D2BF Wintermint
+04D9FF Neon blue
+B1C6D6 Cloudy valley
+EEB39E Wax flower
+F4ACB6 Pink blush
+81D5C6 Shore
+FEB209 Saffron
+FDB147 Butterscotch
+87CEEB*Sky blue
+F8B500 Waxy corn
+C9C0BB Worn silver
+B0C4DE*Light steel blue
+CEC754 Salsa verde
+B9CC81 Pale olive
+E2BD67 Crisps
+C9C1B1 Oatmeal
+B2C8BD Misty morning
+B7C5C6 Trade winds
+BAC3CC Yorkshire cloud
+FEA993 Frozen salmon
+BCCB7A Greenish tan
+81D0DF Water nymph
+88DD00 Overgrown
+CBC1A2 Moth
+E3B982 Cane sugar
+82CAFC Sky
+EAB76A Harvest gold
+EAACC6 Pink macaroon
+7ED89A Enchanted emerald
+FDAE44 Safflower
+FCB001 Yellow orange
+F1B457 Golden hour
+FFA883 Peach fizz
+B1CF5D Juicy lime
+B8BFDC Stardust evening
+E8A7E2 Candy floss
+A7C2EB Sky high
+ACC9B2 Gum leaf
+C0C0C0*Silver
+D9B1D6 Blushing sky
+FFAD01 Orange yellow
+A2BFFE Pastel blue
+E6B0AF Chewing gum
+D4BC94 Crepe
+CEAEFA Pale violet
+02D8E9 Aqua blue
+E0B4A4 Prosciutto
+ACC2D9 Cloudy blue
+FCA2AD Ballet slippers
+DEB887*Burlywood
+F5AD75 Charming peach
+CDC50A Dirty yellow
+EFB435 Macaroni and cheese
+FFAB0F Yellowish orange
+CCBCA9 Attic linen
+E3ABCE Pink bliss
+12E193 Aqua green
+DFB1B6 Sakura
+FDAA48 Light orange
+D0BB9D Treasure map
+86C8ED Fish pond
+98CBBA Mint twist
+DBBC4B Buried gold
+FFA756 Pale orange
+E0ADC4 Roseate spoonbill
+BABFBC Metal
+CABAB1 Smooth pebbles
+DCB68A Brandy
+F0A0D1 Violet kiss
+B6BDD0 Arctic ice
+6FD1C9 Hidden sea glass
+F2AD62 Goldfish
+61DE2A Toxic green
+E8B447 Honey glow
+BDBACE Blue haze
+C7BCA1 Chopped almonds
+78D1B6 Seafoam blue
+E9B413 Trumpet gold
+BBC199 Beige and sage
+FFA62B Mango
+B5C0B3 Irish moor
+BABCC0 Microchip
+F0A1BF Prism pink
+B4BDC7 Stainless steel
+D9B1AA Borlotti bean
+FFA07A*Light salmon
+FFA500*Orange
+ACCB35 Tender shoot
+AACC11 Leafy canopy
+99C5C4 Pastel turquoise
+D2BD0A Mustard yellow
+D6B956 Gold vein
+5EDC1F Green apple
+E3B258 Cookie crust
+66D0C0 Patina
+D3B683 Very light brown
+F2AB15 Squash
+69D84F Fresh green
+A6C875 Light moss green
+F49AC2 Pastel magenta
+F4A384 Creamy peach
+E2B31B Golden frame
+BEBAA7 Ash
+FEA051 Bittersweet
+82CBB2 Pale teal
+EEAA55 Polished gold
+48D1CC*Medium turquoise
+EDAC36 Tonkatsu
+FF9A8A Peachy pink
+E3AF64 Caramel essence
+E5B03D Quercitron
+D2B48C*Tan
+D1B399 Cashmere
+C1B7B0 Sand ripples
+99C1CC Aquatic
+CEA2FD Lilac
+02CCFE Bright sky blue
+EEAA44 Summer glow
+E9A1B8 Rose elegance
+9ACD32*Yellow green
+0CDC73 Tealish green
+F4A460*Sandy brown
+DEAB9B Sun-kissed beach
+EE99CC Pearly pink
+DDA0DD*Plum
+91CB7D Fresh cut grass
+B7B9B5 Graystone
+CDB1AB Garden snail
+D2ADB5 Strawberry latte
+B0B8CC Ethereal mist
+BAB8AD Zen pebble
+99CC04 Slime green
+9DBCD4 Light gray blue
+D5B60A Dark yellow
+D9AE86 Porcini
+95BCE1 Double denim
+CAA0FF Pastel purple
+A6BCBE Seafoam slate
+F29E8E Blush
+FF9966 Atomic tangerine
+FB7EFD Atomic pink
+BDB0D0 Pastel lilac
+0ADD08 Vibrant green
+8AB8FE Carolina blue
+E3AB57 Sunray
+EB9F9F Cozy summer sunset
+BABC72 Savannah grass
+66CDAA*Medium aquamarine
+7DC4CD Wavelet
+F59997 Peach punch
+98C945 Aromatic herbs
+FE985C Papaya
+88CC55 Fairy tale green
+CFB53B Old gold
+FF9932 Deep saffron
+DFAC4C Brass buttons
+ACC326 Sour lime
+F89882 Parma ham
+CEAE99 Frappé
+B9B4B1 Gray marble
+FF9900 Vitamin C
+00CED1*Dark turquoise
+88CC33 Overgrowth
+FF964F Pastel orange
+ACBF69 Light olive
+D2AD84 Toast and butter
+CFAF7B Fawn
+9EB6D8 Mont Blanc
+FE83CC Bubblegum pink
+DDAA55 Old whiskey
+C1B19D Warm neutral
+5CCD97 Vegetation
+C8ACA9 Pinkish gray
+CAB266 Canadian maple
+BDB76B*Dark khaki
+A9BE70 Tan green
+CA9BF7 Baby purple
+CEB301 Mustard
+F89851 Holland tulip
+95C703 Bergamot
+D39ED2 Velvet horizon
+DDAA33 Currywurst
+B5B68F Green tea
+8CC90B Jewel beetle
+4BC7CF Sea serpent
+80C872 Emerald rain
+A3C05A Sapling
+C2B709 Olive yellow
+AFB982 Nile
+DDAA11 Honeycomb
+76CD26 Apple green
+FF9408 Tangerine
+C5B358 Vegas gold
+9AB8C2 Shallow sea
+B8B1A5 Silver lining
+DE9DAC Faded pink
+B2B2AD Steam engine
+EE82EE*Violet
+CC99EE Dream vapor
+C9AE74 Sandstone
+A4BE5C Light olive green
+FE86A4 Rosa
+E99E56 Pumpkin pie
+CCAD60 Desert
+AFBB33 Lush bamboo
+BFA3D9 Enchanted lavender
+A4BF20 Pea
+F9906F Salmon nigiri
+A9B4A9 Alpine air
+18D17B Seaweed
+FF878D Tulip
+D5AB09 Burnt yellow
+C6A1CF Lilac lace
+CFAC47 Haystack
+6ECB3C Apple
+C9B003 Brownish yellow
+FF8C55 Paradise bird
+83BBC1 Misty cold sea
+00BFFF*Deep sky blue
+BEAE8A Putty
+44BBFF Glitter lake
+ABB39E Gargoyle
+60BFD3 Skydive
+C8A6A1 Parfait
+C4AB86 Croissant
+AABB11 Leafy woodland
+EE9A09 Cheddar
+FF7FA7 Carnation pink
+E29A86 Shrimp
+DAA520*Goldenrod
+7EBEA5 Celadon porcelain
+8FBC8F*Dark sea green
+B3ADA7 Dove
+E9967A*Dark salmon
+F7879A Rose pink
+FF8C00*Dark orange
+E69D00 Hot butter
+F0944D Faded orange
+FE828C Blush pink
+A9AFAA Pigeon
+C9A86A Ginger ale
+CDA291 Cashmere clay
+DF9D5B Coffee whip
+9DB4A0 Copper patina
+1AC1DD Caribbean blue
+FF8656 Nectarine
+91B6AC Treetop
+00BBFF Hawaii morning
+FF8833 Wildfire
+8BB6B8 Summit
+88B5C4 Crystal lake
+D4A359 Hot sand
+E59B34 Persimmon
+B5AB9C Desert dune
+CB99C9 Pastel violet
+D89F66 Kombucha
+D6A332 Curry
+74C365 Mantis
+66B7E1 Malibu
+EC9079 Lox
+D99B82 Pinkish tan
+FA8383 Strawberry field
+FF63E9 Candy pink
+D198B5 Exotic lilac
+7FBB9E Neptune green
+FB5FFC Violet pink
+C4A777 Gold rush
+9CBB04 Bright olive
+6FC276 Soft green
+32CD32*Lime green
+F1903D Mandarin rind
+C5A582 Latte
+DC9B68 Coyote
+CBA560 Sand brown
+D19C97 Savory salmon
+BB9ECD Turnip crown
+B7A5AD Foggy plum
+C9A375 Outback
+FA5FF7 Light magenta
+AAAD94 Quiet thicket
+FF8243 Mango tango
+77AAFF Fennel flower
+9AAFAF Stormy bay
+BFAC05 Muddy yellow
+33CC00 Candy green
+A8B504 Mustard green
+DD85D7 Lavender pink
+11CC44 Walled garden
+AFAF5E Palm
+BDA58B Oakwood
+9FB70A Citrus
+FD798F Carnation
+FF7F50*Coral
+FE7B7C Salmon pink
+59B9CC High dive
+CFA14A Chipmunk
+FA8072*Salmon
+6BB3DB Milky waves
+A9A9A9*Dark gray
+7BC027 Kiwi crush
+85BB65 Dollar bill
+ABA9A0 Windless morning
+B19CD9 Violet velvet
+95B388 Foliage
+8FB67B Lichen
+A6AB9B Moorland
+DF73FF Venus slipper orchid
+FF6CB5 Bubblegum
+FF8008 Oriole
+F88605 Atomic orange
+D8948B Powder blush
+BDA928 Greenfinch
+FF7F00 Orange juice
+D99290 Juicy peach
+B1A979 Bamboo forest
+ED8A53 Toasted husk
+9EAD92 Rooftop garden
+FF69B4*Hot pink
+AFA696 Forgotten sandstone
+A99FCF Imperial lilac
+7EBD01 Dark lime green
+83AFBC Open seas
+F78058 Bonfire
+78B1BF Glacier
+FF7855 Melon
+D09C43 Espresso crema
+4DBBAF Tropical escape
+AAAA77 Cardamom
+7DABD8 High seas
+FF6F91 Blush hour
+B7A28E Hickory
+F08080*Light coral
+7EBA4D Ultra green
+B9A281 Taupe
+52B4D3 Blue martini
+C69F59 Camel
+96AE8D Greenish gray
+FB7D07 Pumpkin orange
+FF5EC4 Eosin pink
+48C072 Dark mint
+ABA77C Olive tree
+ADA587 Stone
+88B378 Sage green
+21C36F Algae green
+CB9D06 Yellow ochre
+F0833A Dusty orange
+B5A642 Brass
+C69F26 Mustard seed
+F48101 Romesco
+BA9E88 Mushroom
+73B683 Frog pond
+7FB383 Verde
+BE9E6F Curry sauce
+EA8645 Flamenco
+32BF84 Greenish teal
+BB9E7C French oak
+8F99FB Periwinkle blue
+84B701 Dark lime
+87B364 Broccoli
+FF724C Pinkish orange
+EC834F Gravlax
+C79685 Café crème
+75B84F Turtle green
+B79C94 Creamed caramel
+CA994E Gingerbread house
+EC842F Bourbon peach
+9EA4A5 Statuary
+13BBAF Topaz
+B790D4 Pale purple
+BF8FC4 Violaceous
+FC7604 Butternut squash
+FF6F52 Orange pink
+20C073 Dark mint green
+88AAAA Harbor mist
+D3934D Salt caramel
+85A6C8 High tide
+D58A94 Dusty pink
+A5A391 Cement
+90B134 Avocado
+DC8E31 Soft pumpkin
+C19A6C Cardboard
+FF7124 Burning orange
+FA6E79 Begonia
+F37A48 Mandarin
+79B465 Bud green
+84A9B0 Stormy waters
+C292A1 Light mauve
+C19A62 Lion
+7BB274 Faded green
+D29062 Whiskey
+DD8869 Canyon sunset
+84A2D4 Wisteria blue
+DA8A67 Copper coin
+D5869D Dull pink
+FF6F01 Flush orange
+FD6F3B Carrot
+02C14D Shamrock green
+87AE73 Sage
+58BC08 Frog green
+EE7777 Salmon poké bowl
+EF7D16 Retro nectarine
+C3909B Gray pink
+95A3A6 Cool gray
+B19C86 Weathered wood
+A9A450 Desert locust
+78A7C3 Serene sea
+55BB33 Exit light
+D8877A Island coral
+BA9B5D Packing paper
+C88D94 Grayish pink
+C09856 Amaretto sour
+A1A46D Willow leaf
+F6688E Rosy pink
+56ACCA Frozen wave
+9CA389 Edamame
+43B3AE Verdigris
+DA70D6*Orchid
+2DB0CE Aquarius
+D1902E Vibrant amber
+B090C7 Fleur-de-lis
+FF00FF*Magenta
+FF00FF*Fuchsia
+80AA95 Catnip
+62A5DF Windjammer
+90A96E Green tea mochi
+D48C46 Cognac
+6DB083 Lily pads
+88AA77 Lush fields
+CF8A78 Muted clay
+FF6163 Coral pink
+A893C1 Enchanted lilac
+76AD83 Green goddess
+BF77F6 Light purple
+73A4C6 Wandering river
+7FA2BF Far horizons
+FF6347*Tomato
+06B1C4 Turquoise blue
+C39355 Caramel crumb
+FE653C Halloween
+FF6600 Safety orange
+A4A404 Countryside
+D68755 Copperhead
+E67C41 Solar flare
+B2996E Dust
+8EAB12 Pea green
+C071FE Easter purple
+C38D87 Grand sunset
+CA83A7 Moonlight mauve
+51B73B Leafy green
+D8863B Dull orange
+BC8F8F*Rosy brown
+54AF9C Water park
+33B864 Cool green
+F36196 Medium pink
+AC9884 Quicksand
+B19778 Cookie crumb
+F6685A Camellia
+DE7E5D Dark peach
+FF6216 Vibrant orange
+20B2AA*Light sea green
+48A8D0 Mystic blue
+22BB22 Lush plains
+9E9E7C Bonsai garden
+FF08E8 Bright magenta
+75AD5B Arugula
+E87175 Pastrami
+FD5E53 Sunset orange
+3AB0A2 Waterfall
+CF875F Harvest time
+999B9B Walrus
+94A617 Pea soup green
+82A67D Grayish green
+A5988A Shiitake
+BB9351 Maple syrup
+00BB00 Green glimmer
+D9788C Royal blush
+87A922 Avocado green
+9998A7 Lavender ash
+1FB57A Dark seafoam
+C58D4B Caramel macchiato
+FB5581 Warm pink
+77AB56 Asparagus
+8AA282 Mistletoe
+06B48B Green blue
+76A973 Dusty green
+3CB371*Medium sea green
+FD5956 Grapefruit
+0CB577 Green teal
+FF5B00 Bright orange
+65AB7C Tea
+BC9229 Nugget
+8D99B1 Moon veil
+66A4B0 Seaside
+E06F8B Raspberry mousse
+C760FF Bright lavender
+B29705 Brown yellow
+1CA9C9 Pacific blue
+CC8822 Chicken masala
+BF9005 Ochre
+8B88F8 Lavender blue
+B79400 Yellow brown
+C88849 Butter bronze
+D94FF5 Heliotrope
+EA6777 Sun-kissed coral
+5097FC Polar glow
+CD853F*Peru
+C95EFB Bright lilac
+999988 Concrete jungle
+DB7093*Pale violet red
+FA5B3D Orange soda
+B59410 Dark gold
+B1916E Pale brown
+E2725B Phoenix red
+9D9880 Pebble
+00AF9F Billiard
+9B959C Lunar light
+6FA77A Primavera
+5AA7A0 Paradise island
+BF8D3C Pizza
+E17701 Pumpkin
+F2643A Firecracker
+919C81 Whispering willow
+879F84 Basil
+FF550E Orange clown fish
+839AB0 Monsoon season
+D87C3B Sweet potato
+E76682 Coral paradise
+56AE57 Dark pastel green
+36A5C9 Laguna
+3EAF76 Dark seafoam green
+C87F89 Old rose
+71AA34 Leaf
+8E82FE Periwinkle
+6495ED*Cornflower blue
+AC9362 Dark beige
+E96E00 Clementine
+EE6730 Basketball
+D1768F Muted pink
+74A662 Dull green
+ED24ED Magenta fizz
+54AC68 Algae
+CC7A8B Dusky pink
+FE486C Infrared
+01B44C Shamrock
+619AD6 Blue bay
+90979B Steely gray
+AB9078 Bakery brown
+E46F34 Lava pit
+8D95AA Silverfish
+51A5A4 Twilight meadow
+989493 Flint rock
+D767AD Pale magenta
+689DB7 Lake Lucerne
+CA7B80 Dirty pink
+5CAC2D Grass
+2BAF6A Jade green
+BE893F Peanut butter
+B38B71 Macaroon
+63A950 Fern
+FF474C Light red
+AC86A8 Dusty lavender
+D47186 Strawberry milkshake
+C3816E Earthworm
+CD7F32 Polished bronze
+95986B Guacamole
+6D98C4 Windstorm
+35AD6B Seaweed green
+719F91 Grayish teal
+FD4659 Watermelon
+EF586C Pink pepper
+FE4B03 Blood orange
+5CA0A7 Atlas cedar
+BA8759 Deer
+C77986 Old pink
+CF7A4B Brown sugar glaze
+AE8A78 Nougat
+DB4BDA Pink purple
+C27E79 Brownish pink
+8F9779 Artichoke
+A69151 Salted capers
+7D9B89 Parisian patina
+FE01B1 Bright pink
+F75300 Trout caviar
+39AD48 Medium green
+A88F59 Dark sand
+FF4500*Orange red
+929292 Nickel
+FF4040 Red coral
+5C97CF Winter lake
+7C94B3 Celestial horizon
+5CA904 Leaf green
+E03FD8 Purple pink
+5F9EA0*Cadet blue
+6BA353 Off green
+F504C9 Hot magenta
+9488BE Magic carpet
+A87DC2 Wisteria
+A484AC Heather
+FF355E Radical red
+309CD0 Blue burst
+AB8D3F Luxor gold
+BB852F Gothic gold
+FE02A2 Shocking pink
+929901 Pea soup
+FF1493*Deep pink
+E95C4B Opal flame
+E95E2A Sunset blaze
+998E83 Eiffel Tower
+C27F38 Ginger beer
+E75480 Heather berry
+8A9480 Aloe tip
+50A747 Mid green
+948E90 Hong Kong mist
+789B73 Gray green
+5F9E8F Dull teal
+FE019A Neon pink
+B8860B*Dark goldenrod
+F8481C Reddish orange
+1E90FF*Dodger blue
+8A966A Bullfrog
+44AA11 Botanical garden
+00AD43 Poison ivy
+DD00FF Psychedelic purple
+EE5533 Fuego
+FF0490 Electric pink
+D648D7 Pinkish purple
+AF884A Dark tan
+AA895D Iced coffee
+F0531C Fiery glow
+11AA66 Secret garden
+9D913C Gecko
+AB8953 Teak
+C17C54 Pheasant
+FD3C06 Red orange
+AE8934 Honey
+FF0789 Strong pink
+EC5800 Poppy flower
+7C939D Inland waters
+75978F Yucca
+CB7723 Brownish orange
+DD6633 Bronzed
+FE2C54 Reddish pink
+11A39E Silken jade
+1FA774 Jade
+009DC4 Blue ocean
+FF1476 Pink ink
+6488EA Soft blue
+F42C93 Prickly pink
+FF0080 Neon rose
+02AB2E Kelly green
+779966 Mosslands
+CE5DAE Purplish pink
+5FA052 Muted green
+978A84 Warm gray
+C07765 Himalayan salt
+5E9B8A Gray teal
+F73D37 Flamboyant
+10A674 Bluish green
+B77D5F Silken chocolate
+C87606 Dirty orange
+C0737A Dusty rose
+769958 Moss
+A88905 Dark mustard
+448EE4 Dark sky blue
+699D4C Flat green
+FF006C Vivid raspberry
+00AA00 Phosphor green
+FA2A55 Red pink
+6B90B3 Heavenly sky
+FF2600 Maraschino
+9A8D3F Jalapeño
+92898A Zinc
+FB2943 Strawberry
+4499AA Rainy mood
+4B9B93 Lagoon
+D66352 Track and field
+CC6E3B Hot caramel
+25A36F Teal green
+ED4B00 Kimchi
+E1583F Tiger lily
+DC5D47 Pimento
+AD8150 Light brown
+FF1C1C Traffic red
+2188FF Pool water
+279D9F Baltic
+BB7A39 Molten caramel
+FF0051 Hawaiian raspberry
+E25822 Flame
+5A9E4B Golf course
+A58459 Cumin
+D2691E*Chocolate
+EB4652 Watermelonade
+D35D7D Peppermint swirl
+EE4433 Cascara
+00A466 Jungle
+CF6275 Rose
+FF0044 Cherry soda
+659C35 Radiant foliage
+FF073A Neon red
+888899 Dusty chimney
+D2663B Koi
+A08650 Greek olive
+5588DD Blue jay
+EE4400 Glowing meteor
+658CBB Faded blue
+9B856B Tahini brown
+DB5856 Pastel red
+77926F Green gray
+F43605 Orangish red
+D75969 Dragon fruit
+6A79F7 Cornflower
+749551 Drab green
+FF000D Bright red
+FF0000*Red
+A55AF4 Orion nebula
+A6814C Coffee
+BB7711 Caramel coating
+9370DB*Medium purple
+AB7E4C Tan brown
+F4320C Vermilion
+FE0002 Fire engine red
+3C9992 Sea
+A18162 Mulled cider
+BA55D3*Medium orchid
+8D8B55 Green olive
+8F886C Wilderness
+A66FB5 Soft purple
+669841 Bitter leaf
+DA5265 Cranberry splash
+E4445E Paradise pink
+748B97 Bluish gray
+AC7E04 Mustard brown
+6B8BA4 Gray blue
+7F8F4E Camo
+5A88C8 Marina
+CA6641 Terracotta
+848789 Aluminum
+EE3344 Red radish
+B27A01 Golden brown
+A57E52 Puce
+7F8793 Sea lion
+D9544D Pale red
+778899*Light slate gray
+CB00F5 Hot purple
+A57C5B Café au lait
+DC5226 Langoustine
+AE7181 Mauve
+F20769 Ruby fire
+3D9973 Ocean green
+01A049 Emerald
+F5054F Pink red
+E24736 Sour cherry
+BC6F37 Lucky penny
+3992A8 Blue moon
+CE5F38 Campfire
+748D70 Toad
+CD5C5C*Indian red
+F7022A Cherry red
+738F5D Four leaf clover
+BD6C48 Adobe
+A97B2D Chai tea
+B17261 Pinkish brown
+009B7D Paolo Veronese green
+F5160B Sweet chili
+8D8468 Brown gray
+CF5570 Strawberry moon
+9E7E53 Muesli
+E93A0E Chili crab
+7D8878 Majestic evergreen
+BA6873 Dusky rose
+419C03 Grassy green
+848482 Old silver
+0093AF Munsell blue
+A67A45 Driftwood
+878757 Iguana
+AB764E Brown sugar
+DC4D01 Deep orange
+966EBD Deep lilac
+867BA9 Aster
+EC2938 Imperial red
+3F9B0B Grass green
+F10C45 Pinkish red
+D15915 Tomato bisque
+5087BD Sea salt rivers
+EC2D01 Tomato red
+BC13FE Neon purple
+009A70 Rainforest
+738595 Steel
+B2713D Clay brown
+947E68 Gazelle
+A87900 Bronze
+768B59 Moss gardens
+BE03FD Bright purple
+B86D29 Brown alpaca
+AA7711 Falafel
+C26157 Barbecue
+728F02 Dark yellow green
+247AFD Clear blue
+4C9085 Dusty teal
+AC7434 Leather
+658D6D Slate green
+8E8062 Mushroom forest
+7B68EE*Medium slate blue
+0092A3 Oasis
+648894 Horizon
+5A86AD Dusty blue
+B66A50 Clay
+C95A49 Cedar chest
+9C6DA5 Dark lilac
+91788C Muted berry
+EE1133 Barberry
+CF524E Dark coral
+CD5909 Rusty orange
+DC4333 Punch
+8D7E6D Teakwood
+74819A Stonewash
+AB6F60 Amaretto
+ED0A3F Red ribbon
+A8715A Hazelnut
+DD4124 Furnace
+808080*Gray
+6B8E23*Olive drab
+B96902 Brown orange
+0E87CC Water blue
+A67253 Pecan
+897D76 Moon rock
+946DAD Crown jewels
+D3494E Faded red
+5684AE Off blue
+039578 Pool table
+BE6400 Orange brown
+76856A Wreath
+4F9153 Light forest green
+4488AA Underwater moonlight
+AF6F09 Caramel
+698589 Thundercloud
+997570 Reddish gray
+4984B8 Cool blue
+0485D1 Cerulean
+6A819E Bay view
+DD3845 Poppy red
+1E8CAB Mediterranean sea
+9D7651 Mocha
+AF6C3E Bourbon
+678779 Aloe vera
+828344 Drab
+9B7A01 Yellowish brown
+6F828A Steel gray
+7D7F7C Medium gray
+AD6961 Rustling leaves
+A86F48 Stroopwafel
+119900 Herbalist's garden
+E31B5D Radiant raspberry
+708090*Slate gray
+4C9141 May green
+9B5FC0 Amethyst
+AA23FF Electric purple
+E81320 Silken ruby
+658B38 Moss green
+0087BD Forget-me-not
+B2654E Bruschetta
+218BA0 Waikiki
+008AAD Corfu waters
+916E99 Faded purple
+4682B4*Steel blue
+827B77 Mule
+5E819D Grayish blue
+728639 Khaki green
+638B27 Mossy green
+BB5C4D Tandoori
+E40058 Framboise
+548D44 Fern green
+6E8082 Stormy sea
+D33376 Beetroot purple
+96745B Whiskey barrel
+B66325 Copper
+38914A Wild forest
+AD0AFD Bright violet
+CA4E33 Fox
+1E9167 Viridian
+77824A Grasshopper
+7A6DC0 Venus violet
+747F71 Camo clay
+C45508 Rust orange
+CB416B Dark pink
+019529 Irish green
+748500 Swamp green
+777799 Stormy horizon
+C74767 Deep rose
+887191 Grayish purple
+5C8B15 Sap green
+81777F Chain mail
+808000*Olive
+C44E4F Autumn fire
+DE0C62 Cerise
+B26400 Umber
+897A3E Capers
+468D45 Lush grass
+A5694F Hot cacao
+628468 Clouded pine
+B06500 Ginger
+E50000 Lifeguard
+E10646 Cherry velvet
+089404 True green
+A26C36 Eagle
+DA244B Cosmic red
+01889F Teal blue
+1682B9 Mediterranean blue
+008B8B*Dark cyan
+86775F Brownish gray
+DD2222 Chicken comb
+0B8B87 Greenish blue
+2B888D Turkish jade
+6B7C85 Battleship gray
+AD6242 Mars
+BD5620 Titian red
+657F7A Underwater world
+567AAD Endless river
+3F829D Dirty blue
+CC4411 Fire bolt
+AB6057 Dried tomatoes
+967217 Glazed chestnut
+698339 Swamp
+8E7618 Hazel
+D82C0D Dazzling red
+598556 Dark sage
+B25F03 Orangish brown
+7755EE Candy grape fizz
+DC143C*Crimson
+607C8E Blue gray
+866F85 Purple gray
+007FBF Honolulu blue
+648251 Kale
+787B54 Bonsai
+8D5EB7 Deep lavender
+787489 Flying carpet
+D90166 Dark hot pink
+4F7BA7 Into the blue
+CC3366 Spicy berry
+3377CC Fading night
+2E8B57*Sea green
+C34B1B Red panda
+DD1111 Stoplight
+78776F Wolf pack
+9F00FF Vivid violet
+C04E01 Burnt orange
+65769A Misty harbor
+826D8C Gray purple
+056EEE Cerulean blue
+A2653E Earth
+507B9C Stormy blue
+028F1E Emerald green
+7E7466 Bat wing
+008F00 Clover
+5A789A Quiet harbor
+C14A09 Brick orange
+AD5C34 Monument Valley
+D5174E Lipstick
+9D5A8F Bermuda onion
+856798 Dark lavender
+5E7B7F North Atlantic
+D6201A Tomato burst
+B7513A Hot chili
+B94E41 Conker
+6F7678 Volcanic ash
+448811 Kelp forest
+4169E1*Royal blue
+AD03DE Vibrant purple
+CC3333 Persian red
+D4202A Flaming cherry
+0165FC Bright blue
+7C754C Greek oregano
+5C821A Enchanted forest
+228B22*Forest green
+667E2C Dirty green
+8A6E45 Dirt
+4A7D82 Submerged
+007DAC Neptune
+9900FA Vivid purple
+B9484E Dusty red
+A75E09 Raw umber
+996633 Woodgrain
+757461 Mangrove
+C23C47 Poppy
+876E4B Dull brown
+667C3E Military green
+CE243F Sovereign red
+C71585*Medium violet red
+6F7755 Dill
+9D5783 Light plum
+B5485D Dark rose
+665FD1 Dark periwinkle
+806B77 Moonscape
+7F7053 Gray brown
+9F5E4E Chutney
+A05D4D Grand Canyon
+6C7A0E Murky green
+9D5F46 Vintage copper
+4F7694 Beach view
+CE2029 Fireball
+228800 Green bell pepper
+3473B7 Campanula
+6D5ACF Light indigo
+816C5E Caribou
+B84823 Spice market
+49759C Dull blue
+C13939 Crimson glow
+8B6945 Barrel aged
+756F6B Anchovy
+8E664E Mocha delight
+BB4400 Bolognese
+677A04 Olive green
+D1062B Vermilion scarlet
+9A6200 Raw sienna
+BB3F3F Dull red
+B53389 Fandango
+A85624 Spicy cinnamon
+1B7D8D Bermuda
+3E7A85 Mysterious blue
+6A5ACD*Slate blue
+247E81 Jade jewel
+008080*Teal
+9C5E33 Gingerbread crumble
+C92435 Cherry sangria
+C62D2C Peri peri
+CE0644 Flame lily
+7A687F Purplish gray
+3C73A8 Flat blue
+CF1020 Lava
+C32F40 Crimson cloud
+B04E0F Burnt sienna
+9932CC*Dark orchid
+CF0234 Cherry
+AB4F41 Hot sauce
+836953 Pastel brown
+737054 Secret path
+0075B3 Brilliant blue
+4F738E Metallic blue
+2C6FBB Matte blue
+017B92 Ocean
+C72616 Minestrone
+4B61D1 Savoy blue
+90614A Weathered leather
+AC4F06 Cinnamon
+985E2B Sepia
+825F87 Dusty purple
+377B70 Pearl green
+417491 Harbor blue
+886806 Muddy brown
+CE0001 Thai chili
+CA0147 Ruby
+8A2BE2*Blue violet
+5D66AA Bellflower
+1D5DEC Azul
+447777 Tropical rain
+B53D45 Pomegranate
+137E6D Blue green
+7F684E Dark taupe
+B6316C Hibiscus
+3B719F Muted blue
+388004 Dark grass green
+7A6A4F Grayish brown
+048243 Jungle green
+6B6D6A Shadows
+895B7B Dusky purple
+008400 Lucky clover
+657432 Muddy green
+6A6887 Heron
+C41E3A Cardinal
+9C5736 Cinnamon sparkle
+007894 Celestial
+436BAD French blue
+746A5E Granite
+9B4B80 Plum passion
+BB3333 Pesto rosso
+965A3E Coconut
+9F4D65 Cherry berry
+0652FF Electric blue
+7B6943 Lizard
+6D6C5F Knit cardigan
+905284 Grape candy
+C71414 Cherry crush
+646B7A Ashen whisper
+6258C4 Iris
+836539 Dirt brown
+4B57DB Warm blue
+A0522D*Sienna
+805B87 Muted purple
+4F6F85 Shipyard
+007B75 Emperor jade
+703BE7 Bluish purple
+2E7D32 Lush paradise
+84597E Dull purple
+7B645A Ranch house
+2A7E19 Tree green
+A8415B Light burgundy
+08787F Deep aqua
+A104C3 Nebula
+A24857 Light maroon
+047495 Sea blue
+726854 Treasure chest
+C21727 Racing red
+4B7079 Winter storm
+696969*Dim gray
+875F42 Cocoa
+276AB3 Mid blue
+53734C Irish clover
+008000*Green
+AB4231 Chocolate chili
+656874 Alley cat
+077F1B Poblano
+706C11 Brown green
+5B6F55 Cactus
+7851A9 Royal lavender
+6A6E09 Brownish green
+AA4400 Pepperoni
+03719C Ocean blue
+3E6F87 Crashing waves
+436B95 Queen blue
+99522B Ancient chest
+73645C Morel
+9400D3*Dark violet
+7736D9 Hokkaido lavender
+BC2026 Red carpet
+B8282F Toadstool
+BB240C Lobster
+A34631 Toasted paprika
+157954 Opal green
+7F5E50 Acorn
+C0022F Lipstick red
+C10102 Ghost pepper
+BE013C Rose red
+9A2CA0 Purple ink
+317362 Nordic forest
+6F5698 Passion flower
+616669 Gray web
+5F6957 Italian basil
+BB1133 Active volcano
+945200 Mochaccino
+B22743 Cherryade
+BE0119 Scarlet
+9D4542 Lumberjack
+9A435D Velvet wine
+6600FF Electric indigo
+017374 Deep turquoise
+A83C09 Rust
+8C5341 Annatto
+A0450E Burnt umber
+601EF9 Purplish blue
+885818 Grizzly
+017371 Dark aquamarine
+556962 Dark forest
+7B5867 Royal fig
+964E02 Warm brown
+00755E Tropical rainforest
+815B28 Hot curry
+AF2F0D Rusty red
+632DE9 Purple blue
+007744 Succulents
+3E6D6A Moonlit forest
+5F674B Monstera
+894585 Light eggplant
+3D7049 Parsley sprig
+50647F Admiral blue
+4D6E2F Botanical
+B22222*Firebrick
+964B00 Brownie
+006C8D Copacabana
+556B2F*Dark olive green
+516572 Slate
+B9030A Bullseye
+3A2EFE Light royal blue
+9E3D3F Sappanwood
+874C62 Dark mauve
+81544A Root beer
+67614F Ivy topiary
+952E8F Warm purple
+306A78 Ocean's embrace
+475F94 Dusky blue
+5C606E Concrete landscape
+655883 Berry jam
+B01B2E Christmas red
+3B638C Denim
+AC1E44 French wine
+606602 Mud green
+A82A38 Pompeian red
+016795 Peacock blue
+A13905 Russet
+A42E41 Radish
+B0054B Purplish red
+AC1E3A Chili pepper
+286492 Starry night
+696112 Greenish brown
+536267 Gunmetal
+B00149 Raspberry
+735C12 Mud
+0339F8 Vibrant blue
+4C6177 Night market
+A03623 Brick
+8C4A2F Gingerbread
+AA2704 Rust red
+B0063D Ruby queen
+785736 Cold brew coffee
+416858 June ivy
+82476F Grape kiss
+152EFF Vivid blue
+5E5E5E Iron
+9E3623 Brownish red
+A52A2A*Brown
+6F5944 Baby bear
+714A8B Grapes of Italy
+785441 Brownstone
+206874 Persian mosaic
+556600 Serrano pepper
+665B4E Ancient oak
+9A382D Ketchup
+AB1239 Rouge
+526525 Camo green
+7F5112 Medium brown
+535E64 Lava rock
+715636 Oak barrel
+3B5B92 Denim blue
+05696B Dark aqua
+7F4E1E Milk chocolate
+8B4513*Saddle brown
+6E544B Afternoon coffee
+784674 Purple passion
+7A4B56 Nocturne red
+166D29 Enchanted glen
+A8102A Hong Kong taxi
+755139 Toffee
+6633BB Purple emperor
+A50055 Violet red
+336172 Atlantis
+7E4A3B Nutmeg
+5F5854 Bark
+24646B Pacific
+585D40 Cypress
+4A5C6A Seven seas
+804741 Sly fox
+336644 Forest serenade
+734A65 Dirty purple
+AA0011 Chorizo
+9A3001 Auburn
+0D6183 Blue velvet
+33616A After the storm
+024ACA Flying fish blue
+9E0168 Red violet
+733C8E Perkin mauve
+A0025C Deep magenta
+006663 Peacock pride
+4E5481 Dusk
+9F2305 Burnt red
+4C567A Deep indigo
+4E518B Twilight
+445780 Sailor
+3E6334 Greenhouse
+5729CE Blue purple
+4B6113 Camouflage green
+2E5A88 Light navy blue
+475C5D Woodland night
+4B5A62 Fjord
+405E5C Rosemary
+7722AA Fuchsia nebula
+4B5D46 Muddy olive
+021BF9 Rich blue
+80442F Cacao nibs
+9D0759 Dark fuchsia
+6E4F3A Bison
+605258 Pinot noir
+1D5C83 Oceanic motion
+614A7B Royal robe
+1F6357 Dark green blue
+28615D Verdant forest
+0000FF*Blue
+3E5E4E Ethereal woods
+5F5537 Olive bark
+3A5F49 Herbes de Provence
+525463 Black orchid
+665134 Wild chocolate
+645403 Olive brown
+605244 Volcanic island
+4B5D16 Army green
+704A3A Cappuccino
+345C61 Arctic nights
+8B008B*Dark magenta
+98211A Antique port wine
+990F4B Berry
+0804F9 Primary blue
+9E003A Cranberry
+145C78 Saltwater denim
+60504B Chocolate pretzel
+76424E Brownish purple
+116611 Overgrown temple
+0C06F7 Strong blue
+005F6A Petrol
+922B05 Brown red
+871F78 Noble plum
+941751 Wine grape
+26538D Dusk blue
+991133 French winery
+255C61 Deep sea diver
+663399*Rebecca purple
+990147 Purple red
+415B36 Turf
+9D0216 Carmine
+8B3103 Rust brown
+7E3A3C Wild berry
+4C5356 Trout
+8B2E16 Red brown
+2D5284 Galaxy blue
+006400*Dark green
+7B3F00 Hazelnut chocolate
+525054 Magnet
+5930A9 Royalty
+6A4928 Café royale
+624A49 Dark chocolate
+005588 Dark denim
+6E4534 Brisket
+813533 Dockside red
+20586D Night edition
+315955 Enchanting ivy
+005A6F Deep lagoon
+43535E Nightfall
+920A4E Mulberry
+2B5D34 Pine
+9A0200 Deep red
+6C462D Pumpernickel
+3B593A Ficus
+910951 Reddish purple
+773F1A Walnut
+674834 Buckeye
+6C461F Antique brass
+5B4276 Drifting violet
+0000EE Hyperlink blue
+0A5F38 Spruce
+70403D Wine cellar
+654161 Royal plum
+6B4247 Purplish brown
+464196 Blueberry
+015482 Deep sea blue
+115674 Moroccan blue
+4B5338 Broccoli green
+510AC9 Violet blue
+980002 Blood red
+0033CC Sapphire glitter
+862A2E Polished apple
+941100 Cayenne
+445533 Zen garden olive
+1C4D8F Dancing sea
+394D78 Noble knight
+155084 Light navy
+4D503C Kelp
+37525F Moonlit sonata
+574A47 Molasses
+800080*Purple
+005765 Abyssal waters
+773344 Satin chocolate
+8F1402 Brick red
+494C55 Deep night
+544E03 Green brown
+63209B Wild violet
+6C3461 Grape
+483D8B*Dark slate blue
+664228 Van Dyke brown
+0203E2 Pure blue
+1E488F Cobalt
+2E4A7D Nautical
+60460F Mud brown
+770088 Ultraberry
+384B6B Naval blue
+314E64 Outer space
+314A76 Dragonfly
+7F2B0A Reddish brown
+1805DB Ultramarine blue
+4E4B35 Olive leaf
+00555A Deep teal
+583580 Kingfisher daisy
+8C0034 Red wine
+2A4F61 Shadow of night
+663366 Wineberry
+195905 Lincoln green
+2138AB Sapphire
+3A4A63 Silent sea
+444B4A Moonless sky
+673A3F Purple brown
+4F4744 Espresso macchiato
+7E203F Beet red
+344D58 Nocturne
+46494E Tuna
+3B476B Starlit night
+444B43 Ancient pine
+35530A Navy green
+8B031C Barbera
+02590F Deep green
+683939 Hot chocolate
+2F4F4F*Dark slate gray
+204D68 Seafarer
+8B0000*Dark red
+424753 Midnight sky
+472E97 Galactic purple
+820747 Red purple
+5B3F34 Espresso bar
+602F6B Byzantine robe
+334D41 Pine needle
+394C3B Mountain view
+6C322E Kenyan copper
+005249 Dark blue green
+004488 Pacific depths
+0B5509 Forest
+2D3796 Liquid denim
+0034AB Blue hour
+363E7D Evening magic
+464544 Onyx
+333399 Bluebell
+5B3167 Imperial purple
+010FCC True blue
+3311BB Galactic highway
+80013F Wine
+414549 Stargazing
+5A3D29 Peat brown
+712735 Merlot fields
+3A18B1 Indigo blue
+742802 Chestnut
+41434E Midnight serenade
+523F31 Turtle
+663322 Freshly roasted coffee
+0000CD*Medium blue
+3C463E Deep forest
+004577 Prussian blue
+6C2E09 Cold press coffee
+663311 Meatloaf
+014D4E Dark teal
+254855 Mallard
+0A437A Twilight blue
+29465B Dark gray blue
+800020 Oxblood
+27426B Nightlife
+36482F Palm leaf
+002FA6 International Klein blue
+750851 Velvet
+3C4151 Lava stone
+800000*Maroon
+2B3191 Royal night
+2F4A15 Treetop cathedral
+4E3E1F Avocado stone
+1B416F Aegean blue
+7B002C Bordeaux
+7B0323 Wine red
+720058 Rich purple
+4F325E Royal crown
+3C4142 Charcoal gray
+003399 Smalt
+612E32 Chocolate truffle
+4B2C74 Mystic nights
+463D3E Black truffle
+413D4B Italian grape
+27454A Mysterious waters
+024A43 Tropical forest
+393F4B Inkblot
+701C11 Prune
+4E334E Shadow purple
+3F3C43 Tuxedo
+312297 Gentian blue
+730039 Merlot
+2F441F Forestry
+740900 Licorice red
+044A05 Bottle green
+264334 Everglade
+2000B1 Ultramarine
+17462E Zucchini
+0A481E Pine green
+273C5A Nautilus
+3B3C36 Black olive
+05472A Evergreen
+4B3621 Café noir
+3F3939 Eclipse
+5E2912 Hot fudge
+05480D British racing green
+0018A8 Dark galaxy
+2E3858 Medieval blue
+4E312D Espresso
+45362B Dark rum
+6C110E Sanguine
+71000E Barolo
+373E02 Dark olive
+37393E Artist's charcoal
+48295B Acai
+21421E Myrtle
+581A57 Purple velour
+014600 Racing green
+5D1451 Grape purple
+01386A Marine blue
+12403C Botanical night
+014420 Deep pond
+4B0082*Indigo
+1F3B4D Dark blue gray
+1C3D44 Sunken harbor
+343837 Charcoal
+3C3535 After dark
+13336F Atlantic navy
+0A2F7C Below the surface
+030AA7 Cobalt blue
+442266 Fading horizon
+4A2D2F Dark roast
+303543 Total eclipse
+4F2923 Bitter chocolate
+492A34 Wine tasting
+680018 Claret
+0B4008 Hunter green
+383428 Graphite
+003368 Neptune's dream
+322C56 Purple noir
+333333 Carbon
+313337 Ebony
+65000B Rosewood
+4B006E Royal purple
+1C2E63 Mythical night
+3C2F23 Cola
+610023 Burgundy
+1E3442 Blue whale
+442244 Purple void
+2C2E47 Midnight masquerade
+392D2B Mole
+3E2B23 English walnut
+0B334D Sea of stars
+372354 Stormy night
+042E60 Marine
+4E0550 Plum purple
+2E2E2E Carbon fiber
+003344 Nordic noir
+223311 Darkest forest
+2B2E26 Marshland
+2B2C30 Caviar
+1D2951 Space cadet
+082567 Dark sapphire
+0F2D4D Midnight ocean
+34282C Smoky charcoal
+490648 Deep violet
+191970*Midnight blue
+00008B*Dark blue
+441144 Velvet cosmos
+222255 Spacescape
+1E2E24 Black Forest
+43182F Blackberry
+2F1064 Infinite inkwell
+003311 Haunted hills
+28282D Anthracite
+2A2243 Midnight velvet
+302621 Wood bark
+172B36 Oceanic noir
+262926 Bitter licorice
+3C2005 Medium roast
+430541 Eggplant purple
+000080*Navy
+411900 Chocolate brown
+1E272C Black pearl
+3B1921 Bruised plum
+032E0E Haunted forest
+062E03 Very dark green
+441100 Black chocolate
+222233 Black velvet
+3C1421 Chocolate kiss
+112244 Dark eclipse
+002D04 Dark forest green
+4A0100 Mahogany
+040273 Deep blue
+3D0734 Aubergine
+341C02 Dark brown
+02066F Dark royal blue
+252024 Ink black
+10252A Sunken ship
+212121 Lead
+3F012C Dark plum
+380835 Eggplant
+35063E Dark purple
+36013F Deep purple
+17240B Midnight pines
+161E34 Somber night
+1F0954 Dark indigo
+001F3F Midnight mirage
+410200 Deep brown
+002233 Midnight dreams
+2C1620 Black cherry
+271B10 Burnt coffee
+001155 Interstellar blue
+3C0008 Dark maroon
+011C39 Naval night
+001B2E Oxford by night
+0F084B Silent twilight
+001146 Navy blue
+2A0134 Very dark purple
+280137 Midnight purple
+17171A Piano black
+0E191C Black stallion
+221111 Italian roast
+151515 Matte black
+071037 Infinite night
+041330 Squid's ink
+040348 Night blue
+160435 Quiet abyss
+060929 Mysterious depths
+180614 Crow
+000435 Dark navy
+070D0D Almost black
+1D0200 Very dark brown
+0B0B0B Raven
+000133 Very dark blue
+00022E Dark navy blue
+03012D Midnight
+0A0502 Licorice
+110101 Dark matter
+010203 Black hole
+000000*Black

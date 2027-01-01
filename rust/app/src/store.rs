@@ -1,6 +1,7 @@
-//! What is remembered between two times the program is open: choices, recipes and history. All of it stays on this computer.
+//! What is remembered between two times the program is open: choices and history. All of it stays on this computer.
 
 use crate::app::Tool;
+use crate::colors::ColorSet;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -25,16 +26,8 @@ pub struct Settings {
     pub folder: PathBuf,
     pub suffix: String,
     pub stars: Vec<Tool>,
-    /// what was chosen in every tool; each is a recipe with one step
+    /// what was chosen in every tool; most have one step
     pub tools: BTreeMap<Tool, Recipe>,
-    pub recipes: Vec<Recipe>,
-    pub recipe: usize,
-    /// a recipe starts as soon as pictures are dropped on it
-    pub at_once: bool,
-    pub watch: Option<PathBuf>,
-    pub watching: bool,
-    /// the recipe that the folder is for
-    pub watch_with: usize,
     pub split: (u32, u32, bool, bool, bool),
     pub gif: (u32, u32, bool),
     pub video: (u64, u32, bool, f32),
@@ -43,7 +36,10 @@ pub struct Settings {
     pub kinds: (Kind, Kind),
     pub updates: bool,
     pub asked: u64,
+    /// when yt-dlp was last brought up to date
+    pub renewed: u64,
     pub qr: QrSet,
+    pub color: ColorSet,
 }
 impl Default for Settings {
     fn default() -> Settings {
@@ -53,15 +49,9 @@ impl Default for Settings {
             look: Look::System,
             accent: 0,
             folder: dirs::download_dir().unwrap_or_else(|| home.join("Downloads")),
-            suffix: "_WizLab".into(),
+            suffix: "_wizeditted".into(),
             stars: vec![],
             tools: BTreeMap::new(),
-            recipes: starters(),
-            recipe: 0,
-            at_once: true,
-            watch: None,
-            watching: false,
-            watch_with: 0,
             // how many, how wide, by width, fill up, as JPEG
             split: (5, 1080, false, true, false),
             gif: (480, 15, true),
@@ -70,7 +60,9 @@ impl Default for Settings {
             kinds: (Kind::Mp4, Kind::Mp3),
             updates: true,
             asked: 0,
+            renewed: 0,
             qr: QrSet::default(),
+            color: ColorSet::default(),
         }
     }
 }
@@ -134,12 +126,16 @@ fn dir() -> PathBuf {
     }
     std::env::var_os("WIZLAB_HOME").map(PathBuf::from).unwrap_or_else(|| dirs::data_dir().unwrap_or_default().join("WizLab Rust"))
 }
+/// Where the helper programs are that WizLab fetched itself.
+pub fn helpers() -> PathBuf {
+    dir().join("bin")
+}
 fn load<T: DeserializeOwned>(name: &str) -> Option<T> {
     let p = dir().join(name);
     let d = std::fs::read(&p).ok()?;
     let r = serde_json::from_slice(&d);
     if r.is_err() {
-        // something is wrong with it; it is kept, because it may hold recipes
+        // something is wrong with it; it is kept, so that nothing is lost
         let _ = std::fs::rename(&p, p.with_extension("damaged.json"));
     }
     r.ok()

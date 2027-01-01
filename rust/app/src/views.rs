@@ -9,17 +9,18 @@ use std::sync::atomic::Ordering::Relaxed;
 use wizlab_engine::files;
 
 /// The middle of the bar with the icons, and of the two buttons in the corner.
-pub const RAIL_MID: f32 = 43.0;
-pub const BAR_MID: f32 = 31.0;
+const RAIL_MID: f32 = 43.0;
+const BAR_MID: f32 = 31.0;
 const LEFT: f32 = 86.0;
 const DOCK: f32 = 60.0;
 
 pub const HERE: &str = if cfg!(target_os = "macos") { "this Mac" } else { "this computer" };
 pub const SHOW: &str = if cfg!(target_os = "macos") { "Show in Finder" } else { "Show in folder" };
 
-const RAIL: [(Icon, &str, Op); 6] = [
-    (Icon::House, "Overview", Op::Home), (Icon::Recipe, "Recipes", Op::Open(Tool::Recipes)), (Icon::Photos, "Image Tools", Op::Hub),
-    (Icon::DownCircle, "Media Downloader", Op::Open(Tool::Download)), (Icon::History, "History", Op::History), (Icon::Sliders, "Settings", Op::Settings),
+const RAIL: [(Icon, &str, Op); 7] = [
+    (Icon::House, "Overview", Op::Home), (Icon::Qr, "QR Maker", Op::Open(Tool::Qr)), (Icon::Photos, "Image Tools", Op::Hub),
+    (Icon::DownCircle, "Media Downloader", Op::Open(Tool::Download)), (Icon::Palette, "Color Studio", Op::Open(Tool::Color)),
+    (Icon::History, "History", Op::History), (Icon::Sliders, "Settings", Op::Settings),
 ];
 
 /// The largest box of this shape inside another, in the middle.
@@ -43,21 +44,22 @@ fn ago(t: u64) -> String {
     }
 }
 
-/// The title of a page, with the tile of its tool at the right.
-pub fn heading(ui: &mut Ui, p: &mut Pen, name: &str, sub: &str, icon: Icon, colours: usize) {
+/// The title of a page.
+pub fn heading(ui: &mut Ui, p: &mut Pen, name: &str, sub: &str) {
     let th = ui.th;
     let r = p.row(56.0);
-    tile(ui, r.right() - 54.0, r.y + 1.0, 54.0, icon, colours);
-    ui.d.fit(name, r.x, r.y + 17.0, r.w - 74.0, 30.0, 700, th.ink, 1.0);
-    ui.d.fit(sub, r.x, r.y + 45.0, r.w - 74.0, 13.0, 400, th.ink, INK2);
+    ui.d.fit(name, r.x, r.y + 17.0, r.w, 30.0, 700, th.ink, 1.0);
+    ui.d.fit(sub, r.x, r.y + 45.0, r.w, 13.0, 400, th.ink, INK2);
 }
 
 impl App {
     fn layout(&mut self) {
         let (w, h) = (self.w, self.h);
         let dock = mix(h + 20.0, h - 8.0 - DOCK, self.mo.dock.v);
+        // the window's own buttons stand free, and the rail begins under them
+        let rail = if self.lights { 38.0 } else { 8.0 };
         self.g = Geo {
-            rail: rect(8.0, 8.0, 70.0, h - 16.0),
+            rail: rect(8.0, rail, 70.0, h - 8.0 - rail),
             top: rect(w - 8.0 - 88.0, BAR_MID - 23.0, 88.0, 46.0),
             dock: rect(LEFT, dock, w - LEFT - 8.0, DOCK),
             page: rect(LEFT, 48.0, w - LEFT - 8.0, h - 48.0),
@@ -124,6 +126,8 @@ impl App {
 
         ui.d.stage();
         self.draw_drop(ui);
+        self.draw_hint(ui);
+        self.draw_lens(ui);
         self.draw_menu(ui);
         self.draw_toast(ui);
         self.draw_sheet(ui);
@@ -148,15 +152,15 @@ impl App {
         let g = self.g.rail;
         ui.d.glass(&[Melt { r: g, round: 22.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look::default());
         ui.zone(g, Act::Bar, "");
-        let top = if self.lights { 56.0 } else { 20.0 };
+        let top = g.y + 12.0;
         let logo = rect(RAIL_MID - 19.0, top, 38.0, 38.0);
         self.draw_logo(ui, logo);
         ui.zone(logo, Act::Do(Op::Home), concat!("WizLab ", env!("CARGO_PKG_VERSION"), " · by Adzim"));
         // the line stands before the last two
-        let y = |i: f32| top + 76.0 + i * 47.0 + (i - 3.0).clamp(0.0, 1.0) * 14.0;
+        let y = |i: f32| top + 76.0 + i * 47.0 + (i - 4.0).clamp(0.0, 1.0) * 14.0;
         let on = self.mo.rail.v;
         ui.d.fill(rect(RAIL_MID - 21.0, y(on) - 20.0, 42.0, 40.0), th.accent, 0.16, 13.0);
-        ui.d.b(RAIL_MID - 13.0, (y(3.0) + y(4.0)) / 2.0, 26.0, 1.0, th.ink, 0.14, 0.0);
+        ui.d.b(RAIL_MID - 13.0, (y(4.0) + y(5.0)) / 2.0, 26.0, 1.0, th.ink, 0.14, 0.0);
         for (i, (icon, name, op)) in RAIL.into_iter().enumerate() {
             let r = rect(RAIL_MID - 21.0, y(i as f32) - 20.0, 42.0, 40.0);
             let act = Act::Do(op);
@@ -165,9 +169,6 @@ impl App {
             ui.d.fill(r, th.ink, th.f1 * hv * (1.0 - near), 13.0);
             ui.d.icon_k(icon, RAIL_MID, r.y + 20.0, 21.0, k, blend(th.ink, th.accent, near), mix(mix(0.74, 1.0, hv), 1.0, near));
             ui.zone(r, act, name);
-            if i == 1 && self.set.watching {
-                ui.d.dot(r.right() - 7.0, r.y + 8.0, 7.0, th.good, 1.0);
-            }
         }
     }
     /// Two buttons in the corner; there is no bar.
@@ -232,7 +233,7 @@ impl App {
             Some(b) => (if b.making { "Generating preview…" } else { "Generate GIF preview" }.into(), Icon::Sparkles, Op::PlayGif, !b.making),
             None => {
                 let s = match t { Tool::Gif if n > 1 => format!("Save {n} GIFs"), Tool::Video if n > 1 => format!("Compress {n} Videos"), Tool::Download if waiting > 1 => format!("Download {waiting} links"), Tool::Download => format!("Download {}", self.set.how.kind.name()), _ => t.about().verb.to_string() };
-                (s, if t == Tool::Recipes { Icon::Play } else { Icon::Save }, Op::Run, match t { Tool::Qr => self.qr.is_some(), Tool::Download => waiting > 0 || typed, _ => n > 0 })
+                (s, Icon::Save, Op::Run, match t { Tool::Qr => self.qr.is_some(), Tool::Download => waiting > 0 || typed, _ => n > 0 })
             }
         };
         let w = main_w(ui, &label);
@@ -324,7 +325,7 @@ impl App {
         if ui.zones.iter().any(|z| z.act == Act::Do(Op::Add) && z.r.h > 80.0 && z.r.y > 20.0 && z.r.bottom() < self.h - 20.0) {
             return;
         }
-        let s = match self.view { View::Tool(Tool::Qr) => "Drop to use as the logo", View::Tool(Tool::Download) => "Drop to open in Image Tools", _ => "Drop to add your files" };
+        let s = match self.view { View::Tool(Tool::Qr) => "Drop to use as the logo", View::Tool(Tool::Color) => "Drop to pick its colors", View::Tool(Tool::Download) => "Drop to open in Image Tools", _ => "Drop to add your files" };
         let w = ui.d.text.width(s, 15.0, 600) + 80.0;
         let r = rect(self.g.page.x + (self.g.page.w - w) / 2.0, self.h / 2.0 - 29.0, w, 58.0);
         ui.d.glass(&[Melt { r, round: 29.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look { a: v, ..Default::default() });
@@ -404,12 +405,14 @@ impl App {
         ui.d.fit("Drop a file. Choose a tool. Get it done.", r.x, r.y + 45.0, r.w, 14.0, 400, th.ink, INK2);
         self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| a.drop_area(ui, p, "Drop your files here", "Images · Videos", Icon::Inbox, "Choose files"));
 
-        let r = p.row(148.0);
-        let w = (r.w - 32.0) / 3.0;
-        for (i, (name, what, icon, colours)) in [("Recipes", "Several steps in one go", Icon::Recipe, 1), ("Image Tools", "Convert, compress, resize & more", Icon::Photos, 4), ("Media Downloader", "Videos and sound from links", Icon::DownCircle, 3)].into_iter().enumerate() {
+        // four beside each other, or two over two where that is too narrow
+        let cols = if p.w > 900.0 { 4 } else { 2 };
+        let r = p.row(if cols == 4 { 148.0 } else { 312.0 });
+        let w = (r.w - 16.0 * (cols - 1) as f32) / cols as f32;
+        for (i, (name, what, icon, colours)) in [("QR Maker", "Link, WiFi or WhatsApp, with a logo", Icon::Qr, 2), ("Image Tools", "Convert, compress, resize & more", Icon::Photos, 4), ("Media Downloader", "Videos and sound from links", Icon::DownCircle, 3), ("Color Studio", "Codes, palettes and contrast", Icon::Palette, 5)].into_iter().enumerate() {
             let act = Act::Do(Op::Card(i as u8));
             let (hv, _) = ui.feel(act);
-            let c = rect(r.x + i as f32 * (w + 16.0), r.y - 2.0 * hv, w, r.h);
+            let c = rect(r.x + (i % cols) as f32 * (w + 16.0), r.y + (i / cols) as f32 * 164.0 - 2.0 * hv, w, 148.0);
             pane(ui, c, 20.0);
             ui.d.ring(c.x, c.y, c.w, c.h, th.accent, 0.5 * hv, 20.0, 1.2);
             tile(ui, c.x + 20.0, c.y + 20.0, 46.0, icon, colours);
@@ -446,7 +449,7 @@ impl App {
     fn draw_hub(&mut self, ui: &mut Ui) {
         let th = ui.th;
         let mut p = self.column(1120.0, 22.0);
-        heading(ui, &mut p, "Image Tools", "Convert, compress, resize — or turn your favourite moment into a GIF.", Icon::Photos, 4);
+        heading(ui, &mut p, "Image Tools", "Convert, compress, resize — or turn your favourite moment into a GIF.");
         let any = !self.items.is_empty();
         steps(ui, &mut p, any as usize, ["Add files", "Choose a tool", "Save your result"]);
         if !any {
@@ -531,7 +534,7 @@ impl App {
     fn draw_history(&mut self, ui: &mut Ui) {
         let th = ui.th;
         let mut p = self.column(980.0, 20.0);
-        heading(ui, &mut p, "History", "Everything you made, and where it went.", Icon::History, 1);
+        heading(ui, &mut p, "History", "Everything you made, and where it went.");
         self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| {
             let r = p.row(36.0);
             let x = a.popup(ui, r.right(), r.y + 18.0, 180.0, 0, Key::Filter, &[(0, "All results"), (1, "Saved"), (2, "Needs attention")]);
@@ -589,7 +592,7 @@ impl App {
 
     fn draw_settings(&mut self, ui: &mut Ui) {
         let mut p = self.column(760.0, 20.0);
-        heading(ui, &mut p, "Settings", "Make WizLab yours.", Icon::Sliders, 4);
+        heading(ui, &mut p, "Settings", "Make WizLab yours.");
         self.card(ui, &mut p, 24.0, 16.0, |a, ui, p| {
             let th = ui.th;
             title(ui, p, "Appearance");
@@ -647,12 +650,12 @@ impl App {
         });
         self.card(ui, &mut p, 24.0, 14.0, |a, ui, p| {
             title(ui, p, "Updates");
-            a.toggle(ui, p, 0, Key::Updates, "Look for a new WizLab once a day");
+            a.toggle(ui, p, 0, Key::Updates, "Look for new versions once a day");
             let r = p.row(30.0);
             let s = if a.installing.is_some() { "The update is on its way…" } else { "Check for Updates" };
             let w = soft_w(ui, true, s);
             soft(ui, r.x, r.y + 15.0, w, Some(Icon::Again), s, Act::Do(Op::CheckUpdate), "");
-            small(ui, p, "Only the list of versions is read from GitHub. Nothing about you or your files is sent, and nothing is installed before you agree.");
+            small(ui, p, "Only the list of versions is read from GitHub. Nothing about you or your files is sent, and a new WizLab is installed only when you agree.");
         });
         self.card(ui, &mut p, 24.0, 12.0, |a, ui, p| {
             let th = ui.th;
@@ -662,15 +665,13 @@ impl App {
                 if on { tick(ui, r.x + 9.0, r.y + 12.0, 17.0, true, th.good) } else { ui.d.icon(Icon::Alert, r.x + 9.0, r.y + 12.0, 18.0, th.bad(), 1.0) }
                 let w = ui.d.text(name, r.x + 27.0, r.y + 12.0, 13.0, 600, th.ink, 1.0);
                 ui.d.text(what, r.x + 35.0 + w, r.y + 12.0, 12.5, 400, th.ink, INK2);
-                ui.d.text_at(if on { "Ready" } else { "Not found" }, r.right(), r.y + 12.0, 12.5, 500, if on { th.good } else { th.bad() }, 1.0, 1.0);
+                let wait = name == "yt-dlp" && a.renewing;
+                ui.d.text_at(if wait { "Updating…" } else if on { "Ready" } else { "Not found" }, r.right(), r.y + 12.0, 12.5, 500, if wait { th.ink } else if on { th.good } else { th.bad() }, 1.0, 1.0);
             }
-            if !(a.helpers.0 && a.helpers.1) && cfg!(target_os = "macos") {
-                small(ui, p, "Install them in Terminal with: brew install ffmpeg yt-dlp");
+            if !a.helpers.0 && cfg!(target_os = "macos") {
+                small(ui, p, "Install ffmpeg in Terminal with: brew install ffmpeg");
             }
-            let r = p.row(30.0);
-            let w = soft_w(ui, true, "Update the downloader");
-            soft(ui, r.x, r.y + 15.0, w, Some(Icon::DownCircle), "Update the downloader", Act::Do(Op::RenewTools), "");
-            small(ui, p, "Sites change often. When downloads stop working, this usually helps.");
+            small(ui, p, if a.set.updates { "Sites change often, so yt-dlp is brought up to date by itself, once a day." } else { "yt-dlp is not brought up to date while “Look for new versions” is off." });
         });
         self.card(ui, &mut p, 24.0, 0.0, |a, ui, p| {
             let th = ui.th;

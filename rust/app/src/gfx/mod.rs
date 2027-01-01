@@ -287,6 +287,15 @@ impl Draw {
     pub fn grad(&mut self, r: Rect, from: Rgb, to: Rgb, a: f32, round: f32) {
         self.push(r.x, r.y, r.w, r.h, from, a, [round, 0.0, 0.0, 6.0], [to[0], to[1], to[2], 0.0]);
     }
+    /// The same from left to right, without round corners, so that several can stand side by side.
+    pub fn across(&mut self, r: Rect, from: Rgb, to: Rgb) {
+        self.push(r.x, r.y, r.w, r.h, from, 1.0, [0.0, 0.0, 0.0, 6.0], [to[0], to[1], to[2], 1.0]);
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, c: Rgb, a: f32) {
+        let h = w / 2.0;
+        self.push(x0.min(x1) - h, y0.min(y1) - h, (x0 - x1).abs() + w, (y0 - y1).abs() + w, c, a, [h, 0.0, 0.0, 4.0], [x0, y0, x1, y1]);
+    }
     /// A broken line around a place where files can be dropped.
     pub fn dashes(&mut self, r: Rect, c: Rgb, a: f32, round: f32, w: f32) {
         let side = |n: f32| {

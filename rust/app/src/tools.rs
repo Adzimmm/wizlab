@@ -25,6 +25,7 @@ impl App {
             Tool::Gif | Tool::Video => self.draw_clip(ui, t),
             Tool::Download => self.draw_download(ui),
             Tool::Qr => self.draw_qr(ui),
+            Tool::Color => self.draw_color(ui),
             _ => self.draw_batch(ui, t),
         }
     }
@@ -35,7 +36,7 @@ impl App {
         let about = t.about();
         let mut p = self.column(900.0, 22.0);
         self.way_back(ui, &p);
-        heading(ui, &mut p, about.name, about.sub, about.icon, about.tile);
+        heading(ui, &mut p, about.name, about.sub);
         let r = p.row(26.0);
         let busy = self.batch.is_some();
         let done = !busy && self.shown().any(|i| matches!(i.state, State::Done(..)));
@@ -46,10 +47,6 @@ impl App {
         ui.d.text(s, r.right() - w, r.y + 13.0, 11.5, 400, ui.th.ink, INK2);
 
         self.card(ui, &mut p, 24.0, 18.0, |a, ui, p| {
-            if t == Tool::Recipes {
-                title(ui, p, "Choose a recipe");
-                a.recipes(ui, p);
-            }
             let (one, two) = match t {
                 Tool::Rename => ("Drop files here", "Images and videos · folders work too"),
                 _ if cfg!(target_os = "macos") => ("Drop images here", "SVG · RAW · PNG · JPEG · HEIC · WebP · more"),
@@ -57,10 +54,8 @@ impl App {
             };
             a.drop_area(ui, p, one, two, if matches!(t, Tool::Convert | Tool::Rename) { Icon::Photos } else { Icon::PhotoPlus }, "Choose files");
             a.selected(ui, p, t);
-            if t != Tool::Recipes {
-                line(ui, p);
-                a.options(ui, p, t);
-            }
+            line(ui, p);
+            a.options(ui, p, t);
             line(ui, p);
             a.save_to(ui, p);
         });
@@ -68,10 +63,6 @@ impl App {
             self.preview(ui, &mut p, t);
         }
         self.results(ui, &mut p, t);
-        if t == Tool::Recipes {
-            self.card(ui, &mut p, 24.0, 18.0, |a, ui, p| a.recipe_steps(ui, p));
-            self.card(ui, &mut p, 24.0, 16.0, |a, ui, p| a.watched(ui, p));
-        }
         signed(ui, &mut p, Icon::Lock, &format!("Processed on {HERE}. Originals are never changed; only new files are saved."));
         self.finish(&p);
     }
@@ -297,7 +288,7 @@ impl App {
             small(ui, p, &format!("WizLab looks for the best quality under {}. If that is not enough, the picture gets fewer pixels.", files::size(out.most)));
         }
     }
-    /// What belongs to one step of a recipe; every tool with one step shows the same.
+    /// What belongs to the step that a tool does.
     fn step_rows(&mut self, ui: &mut Ui, p: &mut Pen, st: u8) {
         let Some(s) = self.rec().steps.get(st as usize).cloned() else { return };
         match s {
@@ -383,99 +374,6 @@ impl App {
         self.entry(ui, p, "New name", 0, Key::Names, "Same as original", "");
         small(ui, p, "{name} old name   ·   {n} {nn} {nnn} number   ·   {date} day   ·   {w} {h} size");
         self.count(ui, p, 0, Key::First, "First number");
-    }
-
-    /* ───────── recipes ───────── */
-
-    /// Every recipe as a button, and one to make another.
-    fn recipes(&mut self, ui: &mut Ui, p: &mut Pen) {
-        self.rec();
-        let names: Vec<String> = self.set.recipes.iter().map(|r| if r.name.trim().is_empty() { "Untitled".into() } else { r.name.clone() }).collect();
-        let mut wide: Vec<f32> = names.iter().map(|n| soft_w(ui, false, n).min(p.w)).collect();
-        wide.push(soft_w(ui, true, "New recipe"));
-        let (mut at, mut x, mut y) = (vec![], 0.0, 0.0);
-        for w in &wide {
-            if x + w > p.w + 0.5 && x > 0.0 {
-                (x, y) = (0.0, y + 38.0);
-            }
-            at.push((x, y));
-            x += w + 8.0;
-        }
-        let r = p.row(y + 30.0);
-        for (i, (x, y)) in at.iter().enumerate() {
-            let b = rect(r.x + x, r.y + y, wide[i], 30.0);
-            match names.get(i) {
-                Some(n) => chip(ui, b, None, n, Act::Do(Op::Recipe(i as u8)), "", i == self.set.recipe),
-                None => chip(ui, b, Some(Icon::Plus), "New recipe", Act::Do(Op::NewRecipe), "", false),
-            }
-        }
-    }
-    fn recipe_steps(&mut self, ui: &mut Ui, p: &mut Pen) {
-        title(ui, p, "What this recipe does");
-        let r = p.row(32.0);
-        ui.d.text("Name", r.x, r.y + 16.0, 13.0, 400, ui.th.ink, 1.0);
-        let x = soft_right(ui, r.right(), r.y + 16.0, Some(Icon::Bin), "Delete", Act::Do(Op::AskDropRecipe), "Delete this recipe");
-        let left = r.x + r.w * 0.3;
-        self.input_at(ui, rect(left, r.y, x - left, 32.0), 0, Key::RecipeName, "Name", "");
-
-        let steps = self.rec().steps.clone();
-        for (i, s) in steps.iter().enumerate() {
-            let t = match s { Step::Resize(_) => Tool::Resize, Step::Social { .. } => Tool::Social, Step::Crop { .. } => Tool::Crop, Step::Turn { .. } => Tool::Turn, Step::Mark(_) => Tool::Mark };
-            // a box within the card, as high as it was the last time
-            let k = self.card_no;
-            self.card_no += 1;
-            if self.cards.len() <= k {
-                self.cards.push(80.0);
-            }
-            let r = p.row(self.cards[k]);
-            ui.d.fill(r, ui.th.ink, 0.045, 14.0);
-            let mut q = Pen::new(r.x + 16.0, r.y + 14.0, r.w - 32.0, 14.0);
-            let h = q.row(28.0);
-            let th = ui.th;
-            ui.d.num(&(i + 1).to_string(), h.x + 6.0, h.y + 14.0, 12.0, 700, th.ink, INK2, 0.5);
-            tile(ui, h.x + 20.0, h.y, 28.0, t.about().icon, t.about().tile);
-            ui.d.text(t.name(), h.x + 58.0, h.y + 14.0, 13.5, 600, th.ink, 1.0);
-            icon_button(ui, h.right() - 13.0, h.y + 14.0, Icon::Close, 13.0, Act::Do(Op::DropStep(i as u8)), 0.8, "Take this step out");
-            if i > 0 {
-                icon_button(ui, h.right() - 45.0, h.y + 14.0, Icon::Up, 15.0, Act::Do(Op::LiftStep(i as u8)), 0.8, "Do this step earlier");
-            }
-            self.step_rows(ui, &mut q, i as u8);
-            let h = q.y - r.y + 16.0;
-            if (h - self.cards[k]).abs() > 0.5 {
-                self.cards[k] = h;
-                self.relay = true;
-            }
-            p.y = r.y + h;
-        }
-
-        let r = p.row(30.0);
-        let w = ui.d.text("Add a step", r.x, r.y + 15.0, 13.0, 400, ui.th.ink, 1.0);
-        let mut x = r.x + w + 14.0;
-        for (i, (name, icon)) in [("Resize", Icon::Resize), ("Social size", Icon::Phone), ("Crop", Icon::CropTurn), ("Rotate", Icon::Turn), ("Watermark", Icon::Drop)].into_iter().enumerate() {
-            let w = soft_w(ui, true, name);
-            soft(ui, x, r.y + 15.0, w, Some(icon), name, Act::Do(Op::AddStep(i as u8)), "");
-            x += w + 8.0;
-        }
-        line(ui, p);
-        self.out_rows(ui, p, Tool::Recipes);
-        line(ui, p);
-        self.names(ui, p);
-        line(ui, p);
-        self.toggle(ui, p, 0, Key::AtOnce, "Start as soon as pictures are dropped on this page");
-    }
-    fn watched(&mut self, ui: &mut Ui, p: &mut Pen) {
-        let th = ui.th;
-        title(ui, p, "Watched folder");
-        self.toggle(ui, p, 0, Key::Watching, "Use this recipe on every new picture in a folder");
-        let r = p.row(30.0);
-        let x = soft_right(ui, r.right(), r.y + 15.0, None, "Choose Folder…", Act::Do(Op::PickWatch), "");
-        ui.d.icon(Icon::Folder, r.x + 9.0, r.y + 15.0, 18.0, th.accent, 1.0);
-        let n = self.set.watch.as_ref().map_or("No folder chosen".to_string(), |w| w.display().to_string());
-        let n = short_path(ui, &n, x - r.x - 40.0, 13.0);
-        ui.d.text(&n, r.x + 28.0, r.y + 15.0, 13.0, 500, th.ink, if self.set.watch.is_some() { 1.0 } else { INK2 });
-        let other = self.set.watching && self.set.watch_with != self.set.recipe;
-        let s = if other { format!("This folder is in use by “{}”. Switching it on here moves it to this recipe.", self.set.recipes.get(self.set.watch_with).map_or("", |r| &r.name)) } else { "Works while WizLab is open. Pictures that are in the folder already are left alone.".into() };
-        small(ui, p, &s);
     }
 
     /* ───────── image splitter ───────── */
@@ -638,7 +536,7 @@ impl App {
         let about = t.about();
         let mut p = self.column(1140.0, 24.0);
         self.way_back(ui, &p);
-        heading(ui, &mut p, about.name, about.sub, about.icon, about.tile);
+        heading(ui, &mut p, about.name, about.sub);
         let any = self.shown().next().is_some();
         let made = self.big.as_ref().is_some_and(|b| b.gif.is_some()) || self.shown().any(|i| matches!(i.state, State::Done(..)));
         steps(ui, &mut p, if !any { 0 } else if made { 2 } else { 1 }, if gif { ["Choose video", "Trim & customise", "Preview & save"] } else { ["Choose video", "Trim & set the size", "Save your video"] });
@@ -809,7 +707,7 @@ impl App {
     }
     /// A helper program is not there.
     pub fn missing(&mut self, ui: &mut Ui, p: &mut Pen, what: &str) {
-        let s = if cfg!(target_os = "macos") { format!("{what} is not on this Mac yet. Open Terminal and run: brew install {}", if what == "yt-dlp" { "yt-dlp ffmpeg" } else { "ffmpeg" }) } else { format!("{what} is missing. Install WizLab again.") };
+        let s = if what == "yt-dlp" && self.renewing { "The downloader is on its way. This is needed only once.".into() } else if what == "yt-dlp" && cfg!(target_os = "macos") { "The downloader could not be fetched. Check your internet, then open this page again.".into() } else if cfg!(target_os = "macos") { format!("{what} is not on this Mac yet. Open Terminal and run: brew install {what}") } else { format!("{what} is missing. Install WizLab again.") };
         self.card(ui, p, 20.0, 8.0, |_, ui, p| {
             let th = ui.th;
             let r = p.row(18.0);
@@ -825,10 +723,10 @@ impl App {
         let about = Tool::Download.about();
         let mut p = self.column(820.0, 26.0);
         self.way_back(ui, &p);
-        heading(ui, &mut p, about.name, about.sub, about.icon, about.tile);
+        heading(ui, &mut p, about.name, about.sub);
         let r = p.row(18.0);
         let mut x = r.x;
-        for (i, (icon, s)) in [(Icon::PlayBox, "YouTube"), (Icon::Note, "TikTok"), (Icon::People, "Facebook"), (Icon::Photo, "Instagram"), (Icon::Pin, "Pinterest"), (Icon::Link, "X, Vimeo and over a thousand more")].into_iter().enumerate() {
+        for (i, (icon, s)) in [(Icon::PlayBox, "YouTube"), (Icon::Note, "TikTok"), (Icon::People, "Facebook"), (Icon::Photo, "Instagram"), (Icon::At, "Threads"), (Icon::Close, "Twitter"), (Icon::Pin, "Pinterest"), (Icon::Link, "and 1,000 more")].into_iter().enumerate() {
             let th = ui.th;
             if i > 0 {
                 ui.d.text("·", x, r.y + 9.0, 12.0, 400, th.ink, INK3);
@@ -871,7 +769,7 @@ impl App {
                 a.pick_row(ui, p, "Subtitles", 0, Key::Subs, &[(0, "Off"), (1, "Malay"), (2, "English"), (3, "Malay and English")]);
             }
             p.near(14.0);
-            a.toggle(ui, p, 0, Key::Playlist, "Download every video of a playlist");
+            a.toggle(ui, p, 0, Key::Playlist, "Download every video of a playlist or post");
             p.near(12.0);
             a.toggle(ui, p, 0, Key::Part, "Download only a part");
             if a.set.how.part.is_some() {
@@ -897,12 +795,25 @@ impl App {
         let from = if all { 0 } else { first.min(n.saturating_sub(5)) };
         for l in self.links.iter().skip(from).take(if all { usize::MAX } else { 5 }) {
             p.near(8.0);
-            let r = p.row(54.0);
+            let r = p.row(74.0);
             if r.y > self.h || r.bottom() < 0.0 {
                 continue;
             }
             ui.d.fill(r, th.ink, 0.05, 12.0);
-            let (cx, cy) = (r.x + 24.0, r.y + 27.0);
+            let cy = r.y + r.h / 2.0;
+            // the picture of the video, and over it how far it is
+            let pic = rect(r.x + 8.0, r.y + 8.0, 103.0, 58.0);
+            ui.d.fill(pic, th.ink, 0.07, 9.0);
+            if let Some(t) = l.tex {
+                // fills its place; what is too much is cut off evenly
+                let (a, b) = (t.w as f32 / t.h.max(1) as f32, pic.w / pic.h);
+                let (u, v) = if a > b { (b / a, 1.0) } else { (1.0, a / b) };
+                ui.d.photo(t.id, pic, [(1.0 - u) / 2.0, (1.0 - v) / 2.0, u, v], 9.0, 1.0);
+                if l.state != State::Idle {
+                    ui.d.fill(rect(pic.x + 33.5, pic.y + 11.0, 36.0, 36.0), if th.dark > 0.5 { BLACK } else { WHITE }, 0.82, 18.0);
+                }
+            }
+            let cx = pic.x + pic.w / 2.0;
             match &l.state {
                 State::Done(..) => tick(ui, cx, cy, 20.0, true, th.good),
                 State::Failed(_) => ui.d.icon(Icon::Alert, cx, cy, 21.0, th.bad(), 1.0),
@@ -911,16 +822,21 @@ impl App {
                     ui.d.arc(cx, cy, 10.0, 2.6, th.accent, 1.0, 0.0, v.max(0.02) * std::f32::consts::TAU);
                 }
                 State::Busy(_) => turning(ui, cx, cy, 10.0, th.accent, now),
-                _ => ui.d.icon(Icon::Link, cx, cy, 18.0, th.ink, INK2),
+                _ if l.looking => turning(ui, cx, cy, 10.0, th.ink, now),
+                _ if l.tex.is_none() => ui.d.icon(Icon::Link, cx, cy, 18.0, th.ink, INK2),
+                _ => {}
             }
             let title = if l.title.is_empty() { l.url.trim_start_matches("https://").trim_start_matches("www.") } else { &l.title };
+            // the letters here have no emoji; the file keeps them in its name
+            let title = title.replace(|c: char| matches!(c as u32, 0x1f000..=0x1faff | 0x2600..=0x27bf | 0xfe0f | 0x200d), "");
             let place = l.place.map_or(String::new(), |p| format!("{} of {} · ", p.0, p.1));
             let (line, bad) = match &l.state {
                 State::Failed(e) => (e.clone(), true),
                 State::Done(n, size) => (format!("{n} · {}", files::size(*size)), false),
                 State::Waiting => ("Waiting".into(), false),
                 State::Busy(v) => (place + &if !l.busy.is_empty() { l.busy.to_string() } else if *v >= 0.0 { format!("{:.0}%", v * 100.0) } else { "Looking at the page…".into() }, false),
-                State::Idle => ("Ready".into(), false),
+                State::Idle if l.looking => ("Looking at the page…".into(), false),
+                State::Idle => (if l.long.is_empty() { "Ready".into() } else { format!("Ready · {}", l.long) }, false),
             };
             let line = if l.note.is_empty() { line } else { format!("{line} · {}", l.note) };
             let mut right = r.right() - 8.0;
@@ -932,8 +848,8 @@ impl App {
                     right -= 32.0;
                 }
             }
-            ui.d.fit(title, r.x + 46.0, r.y + 19.0, right - r.x - 52.0, 13.0, 600, th.ink, 1.0);
-            ui.d.fit(&line, r.x + 46.0, r.y + 37.0, right - r.x - 52.0, 11.5, 400, if bad { th.bad() } else { th.ink }, if bad { 1.0 } else { INK2 });
+            ui.d.fit(title.trim(), r.x + 124.0, r.y + 28.0, right - r.x - 130.0, 13.0, 600, th.ink, 1.0);
+            ui.d.fit(&line, r.x + 124.0, r.y + 47.0, right - r.x - 130.0, 11.5, 400, if bad { th.bad() } else { th.ink }, if bad { 1.0 } else { INK2 });
         }
         if n > 5 {
             p.near(8.0);
@@ -961,13 +877,13 @@ impl App {
         ui.d.fit(k.about(), r.x + 56.0, cy + 10.0, x - r.x - 64.0, 11.5, 400, th.ink, INK2);
     }
 
-    /* ───────── QR code ───────── */
+    /* ───────── QR Maker ───────── */
 
     fn draw_qr(&mut self, ui: &mut Ui) {
         let about = Tool::Qr.about();
         let mut p = self.column(1020.0, 24.0);
         self.way_back(ui, &p);
-        heading(ui, &mut p, about.name, about.sub, about.icon, about.tile);
+        heading(ui, &mut p, about.name, about.sub);
         let side = 330.0;
         let mut q = Pen::new(p.x, p.row(0.0).y, p.w - side - 20.0, 20.0);
         let mut s = Pen::new(p.x + p.w - side, q.y, side, 20.0);

@@ -12,7 +12,7 @@ records = [  # in Finder's order: by name, then by code
                          iconSize=128.0, textSize=13.0, labelOnBottom=True, showIconPreview=True, showItemInfo=False)),
     (".", b"vSrn", b"long" + struct.pack(">I", 1)),
     ("Applications", b"Iloc", spot(400, 136)),
-    ("WizLab Rust.app", b"Iloc", spot(160, 136)),
+    ("WizLab.app", b"Iloc", spot(160, 136)),
 ]
 # one leaf in a buddy-allocated file: the header block at 2048, the tree's at 32, the leaf at 4096
 leaf = struct.pack(">II", 0, len(records)) + b"".join(struct.pack(">I", len(n)) + n.encode("utf-16-be") + code + v for n, code, v in records)

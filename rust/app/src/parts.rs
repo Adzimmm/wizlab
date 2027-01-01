@@ -374,7 +374,7 @@ impl App {
         if uw > 0.0 {
             ui.d.text(unit, r.right() - uw - 2.0, r.y + r.h / 2.0, 11.5, 500, th.ink, INK2);
         }
-        let keep = matches!(k, Key::Find | Key::Hist | Key::Links);
+        let keep = matches!(k, Key::Find | Key::Hist | Key::Links | Key::ColorFind);
         let mut f = if on || keep { self.fields.remove(&(st, k)).unwrap_or_default() } else { let mut f = Field::with(&self.words(st, k)); f.go(0, false); f };
         // a password is shown while it is typed, and hidden afterwards
         if k == Key::QrPass && !on {

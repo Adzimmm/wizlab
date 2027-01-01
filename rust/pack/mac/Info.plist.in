@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>WizLab Rust</string>
-  <key>CFBundleDisplayName</key><string>WizLab Rust</string>
+  <key>CFBundleName</key><string>WizLab</string>
+  <key>CFBundleDisplayName</key><string>WizLab</string>
   <key>CFBundleIdentifier</key><string>com.adzim.wizlab.rust</string>
   <key>CFBundleExecutable</key><string>WizLab</string>
   <key>CFBundleIconFile</key><string>WizLab</string>

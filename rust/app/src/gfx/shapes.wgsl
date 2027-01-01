@@ -46,7 +46,7 @@ struct Out {
     let r = min(i.p.x, min(h.x, h.y));
     let b = abs(i.l) - h + r;
     a = clamp(.5 - (length(max(b, vec2f(0.))) + min(max(b.x, b.y), 0.) - r) * v.dpr, 0., 1.);
-    rgb = mix(i.c.rgb, i.u.rgb, clamp((i.l.x / i.r.z + i.l.y / i.r.w) * .5 + .5, 0., 1.));
+    rgb = mix(i.c.rgb, i.u.rgb, clamp(select((i.l.x / i.r.z + i.l.y / i.r.w) * .5, i.l.x / i.r.z, i.u.w > .5) + .5, 0., 1.));
   } else if (i.p.w < .5) {             // rounded box, stroke or soft shadow
     let r = min(i.p.x, min(h.x, h.y));
     let q = abs(i.l) - h + r;

@@ -47,17 +47,19 @@ pub enum News {
     Still(u32, DynamicImage),
     Gif(u64, Res<(Vec<DynamicImage>, u64, f64)>),
     Qr(u64, Res<DynamicImage>),
+    Photo(u64, Res<crate::colors::Photo>),
     Begun(u32),
     Part(u32, f32),
     Done(u32, Res<Made>),
     Link(u32, download::News),
+    /// what a link leads to
+    Peek(u32, Res<download::Peek>),
     LinkDone(u32, Res<Vec<PathBuf>>),
-    Arrived(Vec<PathBuf>),
-    Watched(PathBuf, Res<Made>),
     /// whether the person asked for it, and what was found
     Update(bool, Res<Option<update::Update>>),
     Installed(Res<()>),
-    Said(String),
+    /// the version of the downloader, when there is a new one
+    Renewed(Res<Option<String>>),
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -190,6 +192,10 @@ impl Crew {
         self.add(true, move |c| c.say(News::Qr(no, guard(|| qr::draw(&q, 1200)))));
     }
 
+    pub fn photo(&self, no: u64, p: PathBuf) {
+        self.add(true, move |c| c.say(News::Photo(no, guard(|| crate::colors::read_photo(&p)))));
+    }
+
     /// Makes files out of everything in `list`, a few at a time.
     pub fn batch(&self, tool: Tool, list: Vec<(u32, PathBuf, Option<Video>, (f64, f64))>, set: Settings, r: Recipe, halt: Halt) {
         let list = Arc::new(list);
@@ -213,6 +219,20 @@ impl Crew {
             });
         }
     }
+    /// Looks up the titles and pictures of links, two at a time.
+    pub fn peek(&self, list: Vec<(u32, String)>) {
+        let n = list.len().min(2);
+        let list = Arc::new(Mutex::new(VecDeque::from(list)));
+        for _ in 0..n {
+            let (c, list) = (self.clone(), list.clone());
+            std::thread::spawn(move || {
+                loop {
+                    let Some((id, url)) = list.lock().ok().and_then(|mut l| l.pop_front()) else { return };
+                    c.say(News::Peek(id, guard(|| download::peek(&url, &Halt::default()))));
+                }
+            });
+        }
+    }
     pub fn fetch(&self, list: Vec<(u32, String)>, how: download::How, save: Policy, halt: Halt) {
         let list = Arc::new(Mutex::new(VecDeque::from(list)));
         for _ in 0..3 {
@@ -231,29 +251,6 @@ impl Crew {
             });
         }
     }
-    /// Looks at a folder until `halt` is set.
-    pub fn watch(&self, folder: PathBuf, halt: Halt) {
-        let c = self.clone();
-        std::thread::spawn(move || {
-            let mut w = wizlab_engine::watch::Watch::new(&folder);
-            while !halt.load(Relaxed) {
-                std::thread::sleep(std::time::Duration::from_millis(1500));
-                let new = w.look();
-                if !new.is_empty() && !halt.load(Relaxed) {
-                    c.say(News::Arrived(new));
-                }
-            }
-        });
-    }
-    pub fn arrived(&self, files: Vec<PathBuf>, first: usize, r: Recipe, save: Policy) {
-        for (n, p) in files.into_iter().enumerate() {
-            let (r, save) = (r.clone(), save.clone());
-            self.add(false, move |c| {
-                let m = guard(|| recipe(&p, first + n, &r, &save));
-                c.say(News::Watched(p, m));
-            });
-        }
-    }
     pub fn check(&self, asked: bool) {
         let c = self.clone();
         std::thread::spawn(move || c.say(News::Update(asked, update::check(env!("CARGO_PKG_VERSION"), &Halt::default()))));
@@ -269,16 +266,10 @@ impl Crew {
             c.say(News::Installed(go()));
         });
     }
-    /// The downloader brings itself up to date; sites change all the time.
-    pub fn renew(&self) {
+    /// The downloader is kept up to date; sites change all the time.
+    pub fn renew(&self, home: PathBuf) {
         let c = self.clone();
-        std::thread::spawn(move || {
-            let go = || -> Res<String> {
-                let o = wizlab_engine::proc::run(std::process::Command::new(wizlab_engine::proc::need("yt-dlp")?).arg("-U"), &Halt::default()).map_err(|e| e.last())?;
-                Ok(String::from_utf8_lossy(&o).lines().last().unwrap_or("The downloader is up to date.").to_string())
-            };
-            c.say(News::Said(go().unwrap_or_else(|e| if cfg!(target_os = "macos") { "Update it in Terminal with: brew upgrade yt-dlp".into() } else { e })));
-        });
+        std::thread::spawn(move || c.say(News::Renewed(guard(|| wizlab_engine::helper::renew(&home, &Halt::default())))));
     }
 }
 

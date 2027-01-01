@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds WizLab Rust for the Mac (Apple silicon), on a Mac:
-#   dist/WizLab Rust.app, dist/WizLab-Rust-<version>.dmg, and dist/WizLab-Rust-<version>-mac-arm64.zip, which the app fetches when it updates itself
+# Builds WizLab for the Mac (Apple silicon), on a Mac:
+#   dist/WizLab.app, dist/WizLab-<version>.dmg, and dist/WizLab-<version>-mac-arm64.zip, which the app fetches when it updates itself
 # Signed ad hoc, so another Mac asks before it opens it the first time. Nothing is installed.
 #   pack/make_mac.sh [--skip-build]
 set -euo pipefail
@@ -12,7 +12,7 @@ if [[ ${1:-} != --skip-build ]]; then
   export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry/src=crates --remap-path-prefix=$HOME=/build" MACOSX_DEPLOYMENT_TARGET=12.0
   cargo build --release --locked --target $T -p wizlab
 fi
-APP="dist/WizLab Rust.app"; rm -rf "$APP"; mkdir -p "$APP"/Contents/{MacOS,Resources}
+APP="dist/WizLab.app"; rm -rf "$APP"; mkdir -p "$APP"/Contents/{MacOS,Resources}
 cp target/$T/release/wizlab "$APP/Contents/MacOS/WizLab"
 cp pack/icon/WizLab.icns "$APP/Contents/Resources/"
 python3 pack/licences.py mac > "$APP/Contents/Resources/Licences.txt"
@@ -23,14 +23,14 @@ xattr -cr "$APP"
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
 
-ZIP=dist/WizLab-Rust-$VERSION-mac-arm64.zip; rm -f "$ZIP"
+ZIP=dist/WizLab-$VERSION-mac-arm64.zip; rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 
 # the disk image: the app beside the Applications folder
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
-mkdir "$D/root"; ditto "$APP" "$D/root/WizLab Rust.app"; ln -s /Applications "$D/root/Applications"
+mkdir "$D/root"; ditto "$APP" "$D/root/WizLab.app"; ln -s /Applications "$D/root/Applications"
 python3 pack/mac/window.py "$D/root/.DS_Store"
-hdiutil create -quiet -srcfolder "$D/root" -volname "WizLab Rust" -fs HFS+ -format ULFO "$D/WizLab.dmg"
+hdiutil create -quiet -srcfolder "$D/root" -volname "WizLab" -fs HFS+ -format ULFO "$D/WizLab.dmg"
 hdiutil verify -quiet "$D/WizLab.dmg"
-mv -f "$D/WizLab.dmg" "dist/WizLab-Rust-$VERSION.dmg"
-ls -la "$ZIP" "dist/WizLab-Rust-$VERSION.dmg"
+mv -f "$D/WizLab.dmg" "dist/WizLab-$VERSION.dmg"
+ls -la "$ZIP" "dist/WizLab-$VERSION.dmg"

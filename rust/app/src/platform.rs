@@ -1,4 +1,4 @@
-//! What differs between macOS and Windows: the window's frame, the menu bar, and files opened from outside.
+//! What belongs to the system: the window's frame, the menu bar, and files opened from outside.
 
 use crate::Event;
 #[cfg(target_os = "macos")]
@@ -11,10 +11,8 @@ use winit::window::{Window, WindowAttributes};
 
 #[cfg(target_os = "macos")]
 pub use mac::*;
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(target_os = "macos"))]
 pub use plain::*;
-#[cfg(windows)]
-pub use win::*;
 
 /// The menus of the Mac's menu bar: name, shortcut and command of every line; `-` is a line between groups.
 #[cfg(target_os = "macos")]
@@ -34,10 +32,11 @@ fn bar() -> Vec<(&'static str, Vec<(&'static str, &'static str, Op)>)> {
         ("Tools", tools),
         ("View", vec![
             ("Overview", "cmd+1", Op::Home),
-            ("Recipes", "cmd+2", Op::Open(Tool::Recipes)),
+            ("QR Maker", "cmd+2", Op::Open(Tool::Qr)),
             ("Image Tools", "cmd+3", Op::Hub),
             ("Media Downloader", "cmd+4", Op::Open(Tool::Download)),
-            ("History", "cmd+5", Op::History),
+            ("Color Studio", "cmd+5", Op::Open(Tool::Color)),
+            ("History", "cmd+6", Op::History),
             ("Settings", "cmd+,", Op::Settings),
             line,
             ("Light or Dark", "", Op::FlipLook),
@@ -48,16 +47,14 @@ fn bar() -> Vec<(&'static str, Vec<(&'static str, &'static str, Op)>)> {
 #[cfg(target_os = "macos")]
 mod mac {
     use super::*;
-    use crate::views::{BAR_MID, RAIL_MID};
     use muda::accelerator::Accelerator;
     use muda::{AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem as Usual, Submenu};
     use objc2::rc::Retained;
     use objc2::ffi::class_addMethod;
     use objc2::runtime::{AnyObject, Imp, Sel};
     use objc2::{MainThreadMarker, sel};
-    use objc2_app_kit::{NSApplication, NSApplicationTerminateReply, NSColor, NSView, NSWindow, NSWindowButton, NSWorkspace};
-    use objc2_foundation::{NSArray, NSPoint, NSURL, NSUserDefaults, ns_string};
-    use std::cell::Cell;
+    use objc2_app_kit::{NSApplication, NSApplicationTerminateReply, NSColor, NSView, NSWindow, NSWorkspace};
+    use objc2_foundation::{NSArray, NSURL, NSUserDefaults, ns_string};
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     use std::sync::{Mutex, OnceLock};
     use winit::platform::macos::{EventLoopBuilderExtMacOS, WindowAttributesExtMacOS};
@@ -127,8 +124,6 @@ mod mac {
     /// The menu bar and the window's buttons. Lives as long as the program.
     pub struct Native {
         _menu: Menu,
-        /// how far apart the window's buttons are; it differs between versions of macOS
-        apart: Cell<f64>,
     }
 
     impl Native {
@@ -174,7 +169,7 @@ mod mac {
                     let _ = line.send_event(Event::Run(op));
                 }
             }));
-            Native { _menu: menu, apart: Cell::new(0.0) }
+            Native { _menu: menu }
         }
 
         /// Remembers whether anything would be lost if the program ended now.
@@ -182,38 +177,9 @@ mod mac {
             SAFE.store(safe, Relaxed);
         }
 
-        /// Puts the window's three buttons in the middle of the glass, and says whether there is room for them.
+        /// Whether the window's three buttons are there. They stay where macOS puts them, as in every other app.
         pub fn lights(&self, w: &Window) -> bool {
-            if w.fullscreen().is_some() {
-                return false;
-            }
-            let Some(win) = ns(w) else { return false };
-            let Some(b) = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton].into_iter().map(|k| win.standardWindowButton(k)).collect::<Option<Vec<_>>>() else { return false };
-            // the buttons sit in a strip at the top; it has to be tall enough to hold them there
-            let Some(strip) = (unsafe { b[0].superview().and_then(|v| v.superview()) }) else { return false };
-            let size = b[0].frame().size;
-            if self.apart.get() == 0.0 {
-                self.apart.set((b[1].frame().origin.x - b[0].frame().origin.x).clamp(18.0, 26.0));
-            }
-            let apart = self.apart.get();
-            // in the middle of the rail, and as high as the two buttons in the other corner
-            let left = ((RAIL_MID as f64) - size.width / 2.0 - apart).max(9.0);
-            let tall = BAR_MID as f64 + size.height / 2.0 + 6.0;
-            let mut f = strip.frame();
-            let top = win.frame().size.height;
-            if (f.size.height - tall).abs() > 0.1 || (f.origin.y - (top - tall)).abs() > 0.1 {
-                f.size.height = tall;
-                f.origin.y = top - tall;
-                strip.setFrame(f);
-            }
-            for (i, b) in b.iter().enumerate() {
-                let at = NSPoint::new(left + i as f64 * apart, tall - BAR_MID as f64 - size.height / 2.0);
-                let now = b.frame().origin;
-                if (now.x - at.x).abs() + (now.y - at.y).abs() > 0.1 {
-                    b.setFrameOrigin(at);
-                }
-            }
-            true
+            w.fullscreen().is_none()
         }
 
         /// The person is pulling at the window's edge.
@@ -256,76 +222,8 @@ mod mac {
     }
 }
 
-#[cfg(windows)]
-mod win {
-    use super::*;
-    use std::os::windows::process::CommandExt;
-    use std::cell::Cell;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
-    use winit::platform::windows::{Color, IconExtWindows, WindowAttributesExtWindows, WindowExtWindows};
-    use winit::window::{Icon, Theme};
-
-    pub fn event_loop() -> Result<EventLoop<Event>, EventLoopError> {
-        EventLoop::with_user_event().build()
-    }
-    pub fn given() -> Vec<PathBuf> {
-        vec![]
-    }
-
-    pub fn dress(a: WindowAttributes) -> WindowAttributes {
-        // the icon is resource 1 of the program itself
-        let big = Icon::from_resource(1, Some(winit::dpi::PhysicalSize::new(256, 256))).ok();
-        let small = Icon::from_resource(1, None).ok();
-        a.with_window_icon(small).with_taskbar_icon(big).with_class_name("WizLab")
-    }
-
-    pub struct Native {
-        dark: Cell<Option<bool>>,
-    }
-
-    impl Native {
-        pub fn new(_line: EventLoopProxy<Event>) -> Native {
-            Native { dark: Cell::new(None) }
-        }
-        pub fn state(&self, _safe: bool) {}
-        /// Windows has a title bar of its own above the picture.
-        pub fn lights(&self, _w: &Window) -> bool {
-            false
-        }
-        pub fn stretching(&self, _w: &Window) -> bool {
-            false
-        }
-        /// The title bar takes the colour of the background, so both read as one surface.
-        pub fn paint(&self, w: &Window, bg: Rgb, dark: bool) {
-            let c = |v: f32| (v * 255.0).round() as u8;
-            if self.dark.replace(Some(dark)) != Some(dark) {
-                w.set_theme(Some(if dark { Theme::Dark } else { Theme::Light }));
-            }
-            w.set_title_background_color(Some(Color::from_rgb(c(bg[0]), c(bg[1]), c(bg[2]))));
-            let t = if dark { 235 } else { 30 };
-            w.set_title_text_color(Color::from_rgb(t, t, t));
-        }
-        pub fn zoom(&self, w: &Window) {
-            w.set_maximized(!w.is_maximized());
-        }
-    }
-
-    /// Less motion, if the person asked the system for that.
-    pub fn ease() -> (bool, bool) {
-        let mut on = 1i32;
-        let ok = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut on as *mut i32).cast(), 0) };
-        (ok != 0 && on == 0, false)
-    }
-
-    /// Shows a file in its folder.
-    pub fn reveal(p: &Path) {
-        let what = if p.is_dir() { format!("\"{}\"", p.display()) } else { format!("/select,\"{}\"", p.display()) };
-        let _ = std::process::Command::new("explorer").raw_arg(what).spawn();
-    }
-}
-
-/// Only for checking the program on a computer without macOS or Windows.
-#[cfg(not(any(target_os = "macos", windows)))]
+/// Only for checking the program on a computer without macOS.
+#[cfg(not(target_os = "macos"))]
 mod plain {
     use super::*;
 

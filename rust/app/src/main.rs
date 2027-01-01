@@ -1,7 +1,7 @@
 //! WizLab: image, video, download and QR tools with controls of glass. This file is the window; everything in it is drawn and decided elsewhere.
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
+mod colors;
 #[cfg(feature = "drive")]
 mod drive;
 mod gfx;
@@ -89,6 +89,10 @@ struct Live {
 
 impl Live {
     fn new(el: &ActiveEventLoop, line: &EventLoopProxy<Event>, native: &Native, given: Vec<PathBuf>) -> Result<Live, String> {
+        // what WizLab keeps up to date itself comes before what others installed
+        if MAC && let Ok(mut t) = wizlab_engine::proc::own_tools().write() {
+            t.insert(0, store::helpers());
+        }
         let set = Settings::load();
         let mut size = set.size.unwrap_or([1400.0, 880.0]);
         let mut attrs = Window::default_attributes().with_title("WizLab").with_visible(false).with_min_inner_size(LogicalSize::new(880.0, 600.0));
@@ -232,7 +236,6 @@ impl Live {
             self.cursor = c;
             self.window.set_cursor(match c {
                 Cursor::Arrow => CursorIcon::Default,
-                Cursor::Hand => CursorIcon::Pointer,
                 Cursor::Sideways => CursorIcon::EwResize,
                 Cursor::Text => CursorIcon::Text,
             });
@@ -327,7 +330,7 @@ impl Live {
     }
 
     /// Opens a file dialog of the system. It is made here and waited for on another thread.
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(target_os = "macos")]
     fn ask_files(&mut self, ask: Ask) {
         use wizlab_engine::files::{OWN, SYSTEM, VIDEOS};
         if std::mem::replace(&mut self.asking, true) {
@@ -356,13 +359,17 @@ impl Live {
                 let f = d.set_title("Choose a logo").add_filter("Pictures", &images).pick_file();
                 wait(Box::pin(async move { f.await.into_iter().collect() }));
             }
-            Ask::Folder | Ask::Watch => {
-                let f = d.set_title(if ask == Ask::Watch { "Choose the folder to watch" } else { "Choose where new files go" }).pick_folder();
+            Ask::Picture => {
+                let f = d.set_title("Choose a picture").add_filter("Pictures", &images).pick_file();
+                wait(Box::pin(async move { f.await.into_iter().collect() }));
+            }
+            Ask::Folder => {
+                let f = d.set_title("Choose where new files go").pick_folder();
                 wait(Box::pin(async move { f.await.into_iter().collect() }));
             }
         }
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(target_os = "macos"))]
     fn ask_files(&mut self, ask: Ask) {
         println!("a dialog would open: {ask:?}");
     }
@@ -502,7 +509,7 @@ impl ApplicationHandler<Event> for Shell {
             Ok(l) => self.live = Some(l),
             Err(e) => {
                 eprintln!("{e}");
-                #[cfg(any(target_os = "macos", windows))]
+                #[cfg(target_os = "macos")]
                 rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("WizLab cannot start").set_description(e).show();
                 el.exit();
             }
