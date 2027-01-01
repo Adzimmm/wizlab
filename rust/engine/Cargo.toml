@@ -1,0 +1,21 @@
+[package]
+name = "wizlab-engine"
+description = "What WizLab does, without a window: images, recipes, videos, downloads, watched folders and updates"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif", "tiff", "ico", "tga", "qoi", "pnm"] }
+moxcms = "0.7"
+resvg = "0.45"
+webp = { version = "0.3", default-features = false }
+sha2 = "0.10"
+qrcode = { version = "0.14", default-features = false }
+rqrr = { version = "0.9", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
