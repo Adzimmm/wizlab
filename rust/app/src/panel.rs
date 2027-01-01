@@ -341,14 +341,17 @@ impl App {
         p.gap(96.0);
     }
     fn formats(&mut self, ui: &mut Ui, p: &mut Pen, same: bool) {
-        let mut v: Vec<(usize, &str)> = if same { vec![(0, "Same as before")] } else { vec![] };
-        v.extend(Format::all().iter().enumerate().map(|(i, f)| (i + 1, f.name())));
+        let mut v: Vec<(usize, &str)> = if same { vec![(0, "Same as before"), (1, "Auto")] } else { vec![] };
+        v.extend(Format::all().iter().enumerate().map(|(i, f)| (i + 2, f.name())));
         self.choice(ui, p, 0, Key::Format, &v);
     }
     fn out_panel(&mut self, ui: &mut Ui, p: &mut Pen, tool: Tool) {
         let out = self.rec().out.clone();
         self.head(ui, p, "Save as");
         self.formats(ui, p, tool != Tool::Convert);
+        if out.format == Some(Format::Auto) {
+            self.note(ui, p, "JPEG, or PNG when parts of the picture are see-through.");
+        }
         let lossy = out.format.is_none_or(Format::lossy);
         if lossy {
             self.slider(ui, p, 0, Key::Quality, if out.most > 0 { "Quality at most" } else { "Quality" }, &format!("{}%", out.quality));

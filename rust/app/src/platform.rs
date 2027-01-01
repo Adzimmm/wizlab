@@ -57,7 +57,7 @@ mod mac {
     use std::cell::Cell;
     use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
     use std::sync::{Mutex, OnceLock};
-    use winit::platform::macos::{EventLoopBuilderExtMacOS, WindowAttributesExtMacOS, WindowExtMacOS};
+    use winit::platform::macos::{EventLoopBuilderExtMacOS, WindowAttributesExtMacOS};
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
     static LINE: OnceLock<EventLoopProxy<Event>> = OnceLock::new();
@@ -224,14 +224,6 @@ mod mac {
             }
         }
 
-        /// Where the pointer is, also while something is dragged in from another program.
-        pub fn pointer(&self, w: &Window) -> Option<(f32, f32)> {
-            let win = ns(w)?;
-            let p = win.mouseLocationOutsideOfEventStream();
-            let h = win.contentView()?.frame().size.height;
-            Some((p.x as f32, (h - p.y) as f32))
-        }
-
         /// A double click on the title bar does what the person chose in System Settings.
         pub fn zoom(&self, w: &Window) {
             let Some(win) = ns(w) else { return };
@@ -264,12 +256,9 @@ mod mac {
 mod win {
     use super::*;
     use std::os::windows::process::CommandExt;
-    use windows_sys::Win32::Foundation::POINT;
-    use windows_sys::Win32::Graphics::Gdi::ScreenToClient;
     use std::cell::Cell;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
     use winit::platform::windows::{Color, IconExtWindows, WindowAttributesExtWindows, WindowExtWindows};
-    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use winit::window::{Icon, Theme};
 
     pub fn event_loop() -> Result<EventLoop<Event>, EventLoopError> {
@@ -311,13 +300,6 @@ mod win {
             w.set_title_background_color(Some(Color::from_rgb(c(bg[0]), c(bg[1]), c(bg[2]))));
             let t = if dark { 235 } else { 30 };
             w.set_title_text_color(Color::from_rgb(t, t, t));
-        }
-        pub fn pointer(&self, w: &Window) -> Option<(f32, f32)> {
-            let RawWindowHandle::Win32(h) = w.window_handle().ok()?.as_raw() else { return None };
-            let mut p = POINT { x: 0, y: 0 };
-            let k = w.scale_factor() as f32;
-            let ok = unsafe { GetCursorPos(&mut p) != 0 && ScreenToClient(h.hwnd.get() as _, &mut p) != 0 };
-            ok.then_some((p.x as f32 / k, p.y as f32 / k))
         }
         pub fn zoom(&self, w: &Window) {
             w.set_maximized(!w.is_maximized());
@@ -365,9 +347,6 @@ mod plain {
             false
         }
         pub fn paint(&self, _w: &Window, _bg: Rgb, _dark: bool) {}
-        pub fn pointer(&self, _w: &Window) -> Option<(f32, f32)> {
-            None
-        }
         pub fn zoom(&self, w: &Window) {
             w.set_maximized(!w.is_maximized());
         }

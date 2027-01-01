@@ -3,12 +3,13 @@
 Read this before changing anything in this repository. It is the handoff from the previous agent.
 
 ## What WizLab is
-WizLab is a desktop toolbox by Adzim. It has PDF tools, image tools, Video to GIF and a Media Downloader. There are two separate apps that share features and design:
+WizLab is a desktop toolbox by Adzim. It has PDF tools, image tools, Video to GIF and a Media Downloader. There are two separate apps that share features and design, and a third, newer one in Rust:
 
 | App | Folder | Version | Stack |
 |---|---|---|---|
 | WizLab Mac | `mac/` | 2.4.19 (CFBundleVersion 40) | Swift + SwiftUI, PDFKit, PDFium via `PDFiumBridge.c`, ImageIO, AVFoundation, Vision |
 | WizLab Windows | `windows/` | 1.3.2 | Electron 45 + electron-vite, React 19, TypeScript, sharp, magick-wasm, pdf-lib, pdf.js, PDFium via koffi, tesseract.js |
+| WizLab Rust | `rust/` | 0.3.0 | Rust, one program for Mac and Windows: wgpu + winit, the glass renderer of the owner's BeatAI, ffmpeg and yt-dlp as helpers |
 
 The owner speaks Malay. Write UI text in English. Write messages to the owner in Malay.
 
@@ -19,6 +20,7 @@ The owner speaks Malay. Write UI text in English. Write messages to the owner in
 4. **Bump the version consistently on every release.**
    - Mac: `mac/scripts/install-wizlab.sh`, `package-ilytools.sh` (CFBundleShortVersionString and CFBundleVersion +1), `package-wizlab-dmg.sh` (release notes) and the `fastHelp` text in `mac/source/Utility.swift`.
    - Windows: `windows/app/package.json`, plus a section in `windows/PROGRESS.md`.
+   - Rust: `version` in `rust/Cargo.toml`, nothing else.
 5. **Test before claiming something works.**
    - The Windows app is developed and tested on a Mac.
    - Never say it was tested on Windows. The owner tests the installer on a real Windows 11 PC.
@@ -43,6 +45,10 @@ The owner speaks Malay. Write UI text in English. Write messages to the owner in
   - `views/` has one file per tool. `views/pdf/` is the PDF workspace (Annotate, Insert, Edit Text, OCR).
 - `windows/native/wizbridge/PDFiumBridge.c`: the same bridge as the Mac one, with a Windows shim. It is built into `wizbridge.dll` with zig.
 - `windows/app/tests/`: Vitest engine tests (`tests/engine`) and a Playwright-for-Electron UI run with screenshots (`tests/ui/screens.mjs`).
+- `rust/`: WizLab Rust. Read `rust/README.md` first.
+  - The owner wants no PDF tools in it, and the look of BeatAI.
+  - `engine/` must stay free of anything about windows and screens, because it is meant for Android later.
+  - It has its own app id, settings folder and release tags (`rust-v…`), so it never replaces the other two apps.
 - `sync-from-sources.sh`: copies the owner's working folders into this repo. It only works on the owner's Mac.
 
 ## Not in the repo (you must provide them to build)
@@ -76,6 +82,13 @@ bash ../scripts/build-windows.sh    # NSIS installer (built on macOS, no Wine)
 ```bash
 bash mac/scripts/build-wizlab.sh
 bash mac/scripts/test-image-hub.sh
+```
+
+**WizLab Rust:**
+```bash
+cd rust && cargo test               # engine and interface, without a window
+pack/make_mac.sh                    # on a Mac: app, DMG and the zip for updates
+pack/make_windows.sh                # Windows installer, on a Mac or Linux
 ```
 
 ## Known pitfalls (learned the hard way)

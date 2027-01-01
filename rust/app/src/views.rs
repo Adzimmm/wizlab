@@ -31,7 +31,7 @@ fn less(before: u64, after: u64) -> String {
         return String::new();
     }
     let p = (after as f64 / before as f64 - 1.0) * 100.0;
-    if p.abs() < 0.5 { String::new() } else { format!("{}{:.0}%", if p < 0.0 { "−" } else { "+" }, p.abs()) }
+    if p.abs() < 0.5 { String::new() } else { format!("{}{:.0}%", if p < 0.0 { "−" } else { "+" }, if p < 0.0 { p.abs().min(99.0) } else { p }) }
 }
 fn ago(t: u64) -> String {
     match now().saturating_sub(t) {
@@ -316,7 +316,9 @@ impl App {
         } else if self.tool == Tool::Qr {
             (if self.qr.is_some() { "Ready".into() } else { "QR code".into() }, if self.qr.is_some() { "PNG, 1200 px".into() } else { "Type on the right".to_string() }, false)
         } else if self.tool == Tool::Download {
-            (plural(count, "link"), self.set.how.kind.name().to_string(), false)
+            (if count == 0 { "No links yet".into() } else { plural(count, "link") }, self.set.how.kind.name().to_string(), false)
+        } else if count == 0 {
+            (if self.tool.takes(false) { "No photos yet" } else { "No videos yet" }.to_string(), "Drop or add some".into(), false)
         } else {
             (plural(count, if self.shown().any(|i| !i.video) { if self.shown().any(|i| i.video) { "file" } else { "photo" } } else if self.tool.takes(false) { "photo" } else { "video" }), files::size(bytes), false)
         };
@@ -741,7 +743,7 @@ impl App {
 
         let before = b.before.or(it.tex);
         let after = b.after.or(it.seen).filter(|_| self.tool.is_recipe());
-        let (real, bad, split, making, bytes) = (b.real, b.bad.clone().or(it.bad.clone()), b.split, b.making, it.bytes);
+        let (real, bad, split, making, bytes) = (b.real.filter(|_| self.tool.is_recipe()), b.bad.clone().or(it.bad.clone()), b.split, b.making, it.bytes);
         let (w, h) = (it.w, it.h);
         let first = format!("{w} × {h}   {}", files::size(bytes));
         match (before, after) {
@@ -957,7 +959,7 @@ impl App {
             ui.d.fit(&format!("{}   {}", e.tool, e.note), b.x + 52.0, b.y + 36.5, g.w - 70.0 - rw, 12.0, 400, c, a);
             ui.d.num(&ago(e.when), b.right() - 14.0, b.y + 18.5, 12.0, 500, th.ink, INK2, 1.0);
             if e.after > 0 {
-                ui.d.num(&format!("{}  {}", files::size(e.after), less(e.before, e.after)), b.right() - 14.0, b.y + 36.5, 12.0, 500, th.ink, 0.9, 1.0);
+                ui.d.num(&if e.after < e.before { format!("{}  {}", files::size(e.after), less(e.before, e.after)) } else { files::size(e.after) }, b.right() - 14.0, b.y + 36.5, 12.0, 500, th.ink, 0.9, 1.0);
             }
             if e.to.is_some() {
                 ui.zone(b, act, "");

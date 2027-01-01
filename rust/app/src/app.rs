@@ -387,7 +387,7 @@ impl App {
             w: 1200.0, h: 780.0, lights: false, sys_dark: false, sys_solid: false, now: 0.0, need: 3,
             mo: Motion { side: s(set.side as u8 as f32), panel: s(0.0), dock: s(0.0), tab: s(0.0), dark: soft(0.0), toast: s(0.0), sheet: s(0.0), page: soft(1.0), big: s(0.0), boot: soft(1.0), drop: soft(0.0), glow: soft(0.0) },
             g: Geo::default(), mods: Mods::default(), wants: vec![],
-            view: View::Home, tool: Tool::Recipes, items: vec![], links: vec![], big: None, batch: None, over: None, history: store::history(), history_saved: true,
+            view: View::Home, tool: Tool::Convert, items: vec![], links: vec![], big: None, batch: None, over: None, history: store::history(), history_saved: true,
             scroll: [0.0; 3], most: [0.0; 3], fields: HashMap::new(), typing: None, segs: HashMap::new(), pressed: None, grab: (0.0, 0.0), last_click: (-9.0, 0.0, 0.0), rest: 0.0, tip: false, dropping: false,
             toast: None, sheet: None, update: None, installing: None, gone_recipe: None,
             crew: Crew::new(line, wake), news, asked: (Recipe::default(), Tool::Recipes, 0), changed: -1.0, still_no: Default::default(), watch: None, watched: 0, ids: 1,
@@ -553,7 +553,7 @@ impl App {
         }
     }
     fn ask_real(&mut self) {
-        if let Some(b) = &mut self.big && let Some(i) = self.items.iter().find(|i| i.id == b.id && !i.video) && self.asked.1.is_recipe() {
+        if let Some(b) = &mut self.big && let Some(i) = self.items.iter().find(|i| i.id == b.id && !i.video) && self.tool.is_recipe() && self.asked.1 == self.tool {
             (b.making, b.bad) = (true, None);
             self.crew.real(b.id, self.asked.2, i.path.clone(), self.asked.0.clone());
         }
@@ -846,7 +846,7 @@ impl App {
         for p in list {
             collect(&p, 0, &mut all);
         }
-        let (n, had) = (all.len(), self.items.len());
+        let (n, had, there) = (all.len(), self.items.len(), self.view == View::Tool(Tool::Recipes));
         // on the first page, the files say which tool is meant
         if !matches!(self.view, View::Tool(t) if t.has_files()) && n > 0 {
             let video = all.iter().filter(|p| files::is_video(p)).count() * 2 > n;
@@ -873,7 +873,7 @@ impl App {
         } else if other == new {
             self.tell(if self.tool.takes(true) { "This tool works with videos. The photos are kept for the other tools." } else { "This tool works with photos. The videos are kept for the other tools." });
         }
-        if new > other && self.tool == Tool::Recipes && self.set.at_once && self.batch.is_none() && !self.rec().steps.is_empty() {
+        if new > other && there && self.set.at_once && self.batch.is_none() && !self.rec().steps.is_empty() {
             self.run(Op::Run);
         }
         self.poke();
@@ -1401,7 +1401,7 @@ impl App {
             _ => {
                 let out = self.rec().out.clone();
                 match (k, self.rec().steps.get(st as usize)) {
-                    (Key::Format, _) => out.format.map_or(0, |f| 1 + Format::all().iter().position(|x| *x == f).unwrap_or(0)),
+                    (Key::Format, _) => match out.format { None => 0, Some(Format::Auto) => 1, Some(f) => 2 + Format::all().iter().position(|x| *x == f).unwrap_or(0) },
                     (Key::Most, _) => MOSTS.iter().position(|v| *v == out.most).unwrap_or(99),
                     (Key::Edge, Some(Step::Resize(e))) => at(&EDGES, *e),
                     (Key::Place, Some(Step::Social { to, .. })) => *to as usize,
@@ -1436,7 +1436,7 @@ impl App {
                 s.look = [Look::System, Look::Light, Look::Dark][i];
                 self.apply_look(false);
             }
-            Key::Format => self.rec().out.format = if i == 0 { None } else { Some(Format::all()[i - 1]) },
+            Key::Format => self.rec().out.format = match i { 0 => None, 1 => Some(Format::Auto), _ => Some(Format::all()[i - 2]) },
             Key::Most => self.rec().out.most = MOSTS[i],
             _ => match (k, self.rec().steps.get_mut(st as usize)) {
                 (Key::Edge, Some(Step::Resize(e))) => *e = EDGES[i],

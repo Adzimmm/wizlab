@@ -93,7 +93,7 @@ fn link(s: &str, whole: bool) -> Option<String> {
     let url = if whole { s.to_string() } else if s.contains('/') && !s.contains("://") { format!("https://{s}") } else { return None };
     let host = url.split_once("://")?.1.split(['/', '?', '#']).next()?;
     let end = host.rsplit('.').next()?.split(':').next()?;
-    (host.contains('.') && !host.contains('@') && !host.starts_with('.') && end.len() > 1 && host.chars().next()?.is_alphanumeric()).then_some(url)
+    (host.contains('.') && !host.contains('@') && !host.starts_with('.') && (end.len() > 1 && !end.bytes().all(|b| b.is_ascii_digit()) || whole && host.split(':').next()?.parse::<std::net::Ipv4Addr>().is_ok()) && host.chars().next()?.is_alphanumeric()).then_some(url)
 }
 
 /// `1:02:03`, `4:30` or `90` as seconds.
@@ -219,12 +219,14 @@ fn finish(f: &Path, kind: Kind, save: &Policy, halt: &Halt) -> Res<Vec<PathBuf>>
             copied = match run(c.arg("-y").arg(&out), halt) { Ok(_) => true, Err(e) if e.halted => return Err(e.text), Err(_) => false };
         }
         if !copied {
-            run(base()?.args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-y"]).arg(&out), halt).map_err(say)?;
+            run(base()?.args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-y"]).arg(&out), halt).map_err(say)?;
         }
         file = out;
     }
     let plain = Policy { folder: save.folder.clone(), suffix: String::new() };
-    let first = plain.take(&file, &old, &want)?;
+    // a bare file on a server has no title, so its name would stand there twice
+    let once = old.strip_suffix(']').and_then(|o| o.split_once(" [")).filter(|(a, b)| a == b).map_or(old.as_str(), |o| o.0);
+    let first = plain.take(&file, once, &want)?;
     let name = stem(&first);
     let mut all = vec![first];
     for e in std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
@@ -271,7 +273,7 @@ mod tests {
         assert_eq!(links("http://example.com/a.mp4?x=1\nhttps://youtu.be/abc, vimeo.com/76979871 https://youtu.be/abc"), ["http://example.com/a.mp4?x=1", "https://youtu.be/abc", "https://vimeo.com/76979871"]);
         assert_eq!(links("https://a.com/1https://b.com/2"), ["https://a.com/1", "https://b.com/2"]);
         assert_eq!(links("https://a.com/?u=https://b.com/2"), ["https://a.com/?u=https://b.com/2"]);
-        for bad in ["", "hello", "siap.Jom", "and/or", "file:///etc/hosts", "https://a@evil.com/x", "https://localhost/", "--exec x/y"] {
+        for bad in ["", "hello", "siap.Jom", "and/or", "3.50/kg", "file:///etc/hosts", "https://a@evil.com/x", "https://localhost/", "--exec x/y"] {
             assert!(links(bad).is_empty(), "{bad}");
         }
     }

@@ -8,6 +8,8 @@ mod gfx;
 mod panel;
 mod platform;
 mod store;
+#[cfg(test)]
+mod tests;
 mod ui;
 mod views;
 mod work;

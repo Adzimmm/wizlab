@@ -291,7 +291,7 @@ pub fn starters() -> Vec<Recipe> {
     let r = |name: &str, steps, format, quality, most| Recipe { name: name.into(), steps, out: Out { format: Some(format), quality, most, ..Default::default() } };
     vec![
         r("Web ready", vec![Step::Resize(1920)], Format::WebP, 80, 0),
-        r("Shopee photos", vec![Step::Social { to: 4, fit: Fit::White }, Step::Mark(Mark { text: "Your shop".into(), ..Default::default() })], Format::Jpeg, 90, 2_000_000),
+        r("Shopee photos", vec![Step::Social { to: 4, fit: Fit::White }, Step::Mark(Mark { text: "Your shop".into(), dark: true, ..Default::default() })], Format::Jpeg, 90, 2_000_000),
         r("Small to send", vec![Step::Resize(1280)], Format::Jpeg, 70, 500_000),
     ]
 }

@@ -122,6 +122,9 @@ pub struct Entry {
 }
 
 fn dir() -> PathBuf {
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("wizlab test {}", std::process::id())); // never the person's own settings
+    }
     std::env::var_os("WIZLAB_HOME").map(PathBuf::from).unwrap_or_else(|| dirs::data_dir().unwrap_or_default().join("WizLab Rust"))
 }
 fn load<T: DeserializeOwned>(name: &str) -> Option<T> {

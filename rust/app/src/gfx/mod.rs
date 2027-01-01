@@ -66,17 +66,8 @@ impl Rect {
 #[derive(Clone, Copy)]
 pub struct Theme {
     pub bg: Rgb,
-    pub l0: Rgb,
-    pub l1: Rgb,
     pub ink: Rgb,
-    pub kw: Rgb,
-    pub kb: Rgb,
-    pub wash: f32,
-    pub g0: f32,
-    pub g1: f32,
-    pub g2: f32,
     pub pill: f32,
-    pub scale: f32,
     pub f1: f32,
     pub f2: f32,
     pub hi: f32,
@@ -86,7 +77,6 @@ pub struct Theme {
     pub panel: [f32; 4],
     pub plate: [f32; 4],
     pub clear: [f32; 4],
-    pub hot: [f32; 4],
     pub dark: f32,
 }
 /// Secondary text.
@@ -103,13 +93,12 @@ impl Theme {
         let n = |a, b| mix(a, b, t);
         let q = |a: [f32; 4], b: [f32; 4]| std::array::from_fn(|i| mix(a[i], b[i], t));
         let mut th = Theme {
-            bg: c(0xf5f5f7, 0x1c1c1e), l0: c(0xffffff, 0x212123), l1: c(0xf8f8fa, 0x1d1d1f), ink: c(0x111113, 0xffffff), kw: c(0xffffff, 0xdcdce0), kb: c(0x29292c, 0x2b2b2e),
-            wash: n(0.075, 0.05), g0: 0.17, g1: 0.085, g2: 0.035, pill: n(0.1, 0.18), scale: n(0.045, 0.05), f1: n(0.078, 0.11), f2: n(0.149, 0.2),
+            bg: c(0xf5f5f7, 0x1c1c1e), ink: c(0x111113, 0xffffff),
+            pill: n(0.1, 0.18), f1: n(0.078, 0.11), f2: n(0.149, 0.2),
             hi: n(0.75, 0.46), ed: n(0.34, 0.05), shade: n(0.4, 1.0), sat: n(1.25, 1.35),
             panel: q([1.0, 1.0, 1.0, 0.56], [0.15, 0.15, 0.165, 0.56]),
             plate: q([1.0, 1.0, 1.0, 0.46], [0.21, 0.21, 0.225, 0.46]),
             clear: q([1.0, 1.0, 1.0, 0.2], [1.0, 1.0, 1.0, 0.07]),
-            hot: q([1.0, 0.23, 0.19, 0.78], [1.0, 0.25, 0.21, 0.72]),
             dark: t,
         };
         if solid {
@@ -210,6 +199,7 @@ impl Draw {
         self.first = end;
     }
     /// What follows is drawn with this opacity, and scaled about the middle of the window.
+    #[allow(dead_code)] // not needed by any page yet
     pub fn group(&mut self, alpha: f32, zoom: f32) {
         self.close();
         self.run = (alpha, zoom);
@@ -296,12 +286,6 @@ impl Draw {
     #[allow(clippy::too_many_arguments)]
     pub fn arc(&mut self, x: f32, y: f32, r: f32, w: f32, c: Rgb, a: f32, from: f32, to: f32) {
         self.push(x - r, y - r, r * 2.0, r * 2.0, c, a, [0.0, w, 0.0, 3.0], [from, to, 0.0, 0.0]);
-    }
-    #[allow(clippy::too_many_arguments)]
-    pub fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, c: Rgb, a: f32) {
-        let r = w / 2.0;
-        let (x, y) = (x0.min(x1) - r, y0.min(y1) - r);
-        self.push(x, y, (x1 - x0).abs() + w, (y1 - y0).abs() + w, c, a, [r, 0.0, 0.0, 4.0], [x0, y0, x1, y1]);
     }
     /// A photo that fills a box; `uv` is the part of it that shows.
     pub fn photo(&mut self, id: u32, r: Rect, uv: [f32; 4], round: f32, a: f32) {
