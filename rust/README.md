@@ -32,7 +32,7 @@ pack/make_windows.sh                 # on a Mac or Linux: the Windows installer
 pack/make_android.sh                 # on a Mac or Linux: the Android app
 ```
 - Mac: Xcode command line tools and Rust. At runtime `brew install ffmpeg`, and `brew install gallery-dl` for photos from links; yt-dlp is fetched by WizLab itself into its settings folder.
-- Windows installer: `brew install zig makensis` and `rustup target add x86_64-pc-windows-gnullvm`. ffmpeg and yt-dlp are fetched from their makers' releases, checked, and put into the installer.
+- Windows installer: `brew install zig makensis` and `rustup target add x86_64-pc-windows-gnullvm`. ffmpeg, yt-dlp and gallery-dl are fetched from their makers' releases, checked, and put into the installer.
 - Android: a JDK (17 or newer), `pip3 install pillow`, Python 3.12 (so that the first download is fast), and from Android Studio › SDK Manager the build-tools, a platform (35 or newer) and an NDK (28 or newer); `ANDROID_HOME` says where they are if not in `~/Library/Android/sdk`. Python, yt-dlp, ffmpeg and QuickJS come from the project youtubedl-android, are checked, and are put into the APK.
 - The icons come from `app/assets/flask.svg`: `cargo run -p wizlab-engine --example icons -- app/assets/flask.svg pack/icon`
 

@@ -51,6 +51,7 @@ if WIN:
 WizLab starts these programs; they are not part of it.
 FFmpeg (ffmpeg, ffprobe and their libraries): GPL version 3, text below. Source: https://github.com/FFmpeg/FFmpeg, built by https://github.com/BtbN/FFmpeg-Builds
 yt-dlp: The Unlicense; its Windows program holds parts under other licences, GPL version 3 or later as a whole. Source: https://github.com/yt-dlp/yt-dlp
+gallery-dl: GPL version 2, text at the end; its program holds Python (PSF License), requests (Apache License 2.0), urllib3 and charset-normalizer (MIT), idna (BSD 3-Clause), certifi (MPL 2.0). Source: https://github.com/mikf/gallery-dl
 """)
         print(o.read().strip())
 if PHONE:
@@ -67,5 +68,6 @@ QuickJS: MIT, https://github.com/quickjs-ng/quickjs
 How they were built for Android: https://github.com/JunkFood02/youtubedl-android (GPL version 3), from the packages of https://github.com/termux/termux-packages
 """)
         print(o.read().strip())
+if WIN or PHONE:
     with open(os.path.join(ROOT, "pack/android/GPL-2.txt"), encoding="utf8") as o:
         print("\n" + "=" * 78 + "\ngallery-dl\n" + "=" * 78 + "\n\n" + o.read().strip())

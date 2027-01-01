@@ -10,7 +10,7 @@ WizLab is a desktop toolbox by Adzim. It has PDF tools, image tools, Video to GI
 | WizLab Mac | `mac/` | 2.4.19 (CFBundleVersion 40) | Swift + SwiftUI, PDFKit, PDFium via `PDFiumBridge.c`, ImageIO, AVFoundation, Vision |
 | WizLab (new) | `rust/` | 0.7.1 | Rust, one program for Mac, Windows and Android: wgpu + winit, the glass renderer of the owner's BeatAI, ffmpeg, yt-dlp and gallery-dl as helpers |
 
-There was a third, the old WizLab Windows 1.3.2 (`windows/`, Electron). The owner had it removed on 1 January 2027. Its source is in the git history before that day, and its installer stays on the Releases page.
+There was a third, the old WizLab Windows 1.3.2 (`windows/`, Electron). The owner had it removed on 1 January 2027. Its source is in the git history before that day.
 
 The owner speaks Malay. Write UI text in English. Write messages to the owner in Malay.
 
@@ -23,7 +23,7 @@ The owner speaks Malay. Write UI text in English. Write messages to the owner in
    - Rust: `version` in `rust/Cargo.toml`, nothing else.
 5. **Test before claiming something works.**
    - The Windows version of the Rust app is built on a Mac. Never say it was tested on Windows unless it was.
-6. **Releases:** only the latest Mac DMG is kept, attached to a GitHub Release. Leave the last Windows Setup exe (1.3.2) where it is.
+6. **Releases:** each `rust-v…` release holds the files made for that version, under the names the packaging scripts give them, or the updates do not find them. On 1 January 2027 the owner asked for the old release (Mac 2.4.19, Windows 1.3.2) to be removed.
 
 ## Repository layout
 - `mac/source/`: all app sources.

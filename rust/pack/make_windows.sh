@@ -26,7 +26,7 @@ cargo build --release --locked --target $T -p wizlab
 [[ ${1:-} == --program-only ]] && exit 0
 pack/windows/helpers.sh
 cp target/$T/release/wizlab.exe "$W/app/WizLab.exe"
-cp vendor/win-x64/{*.dll,ffmpeg.exe,ffprobe.exe,yt-dlp.exe} "$W/app/bin/"
+cp vendor/win-x64/{*.dll,ffmpeg.exe,ffprobe.exe,yt-dlp.exe,gallery-dl.exe} "$W/app/bin/"
 python3 pack/licences.py windows > "$W/app/Licences.txt"
 LC_ALL=${LC_ALL:-en_US.UTF-8} makensis -V2 -DVERSION="$VERSION" -DFROM="$W/app" pack/windows/installer.nsi
 ls -la "dist/WizLab-Setup-$VERSION.exe"

@@ -9,7 +9,7 @@ use std::process::Command;
 fn start(at: &Path, all: bool) -> Command {
     let mut c = yt_dlp(at);
     let cache = std::env::temp_dir().join("wizlab-gallery.sqlite3");
-    c.env("PATH", paths()).args(["--config-ignore", "--no-input", "--no-colors", "--no-mtime", "-o", "output.mode=pipe", "-o", "timeout=25", "-o"]).arg(format!("cache.file={}", cache.display()));
+    c.env("PATH", paths()).args(["--config-ignore", "--no-input", "--no-colors", "--no-mtime", "-o", "output.mode=pipe", "-o", "output.stdout=utf-8", "-o", "timeout=25", "-o"]).arg(format!("cache.file={}", cache.display()));
     // one link is one post: everything of a person is never fetched by accident
     c.args(if all { ["--range", "1-500"] } else { ["--range", "1-60"] });
     if !all {
