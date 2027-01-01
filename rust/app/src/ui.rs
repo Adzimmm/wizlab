@@ -59,6 +59,7 @@ pub struct Zone {
 pub enum Cursor {
     #[default]
     Arrow,
+    Hand,
     Sideways,
     Text,
 }

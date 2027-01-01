@@ -3,7 +3,7 @@
 use crate::files::Res;
 use crate::proc::{Halt, run, tool};
 use crate::update::{self, Update};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 const LATEST: &str = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
@@ -29,6 +29,13 @@ fn newest(list: &[u8], file: &str) -> Option<Update> {
 /// Brings yt-dlp up to date, and fetches it when it is not there. `home` is a folder that belongs to WizLab and is one of
 /// `proc::own_tools()`; what others installed, such as Homebrew, is left alone. Gives the version when there is a new one.
 pub fn renew(home: &Path, halt: &Halt) -> Res<Option<String>> {
+    if cfg!(windows) {
+        // the program that came with WizLab lies in a folder of this person and can replace itself
+        let p = crate::proc::need("yt-dlp")?;
+        let old = version(&p, halt);
+        run(Command::new(&p).args(["--ignore-config", "-U"]), halt).map_err(|e| e.last())?;
+        return Ok(version(&p, halt).filter(|v| Some(v) != old.as_ref()));
+    }
     let u = newest(&update::curl(&["--max-time", "30", LATEST], halt)?, "yt-dlp_macos.zip").ok_or("The list of versions could not be read.")?;
     let old = tool("yt-dlp").and_then(|p| version(&p, halt));
     if old.as_deref().and_then(number) >= number(&u.version) {
@@ -52,7 +59,7 @@ pub fn renew(home: &Path, halt: &Halt) -> Res<Option<String>> {
 fn put(home: &Path, new: &Path, version: &str) -> Res<()> {
     let say = |e: std::io::Error| format!("The downloader could not be put in place: {e}");
     let (to, link) = (home.join(format!("yt-dlp-{version}")), home.join("yt-dlp"));
-    let before: Option<PathBuf> = std::fs::read_link(&link).ok().and_then(|l| Some(home.join(l.parent()?)));
+    let before: Option<std::path::PathBuf> = std::fs::read_link(&link).ok().and_then(|l| Some(home.join(l.parent()?)));
     if to.exists() {
         std::fs::remove_dir_all(&to).map_err(say)?;
     }

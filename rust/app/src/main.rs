@@ -1,4 +1,5 @@
 //! WizLab: image, video, download and QR tools with controls of glass. This file is the window; everything in it is drawn and decided elsewhere.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
 mod colors;
@@ -84,6 +85,8 @@ struct Live {
     set: Settings,
     cursor: Cursor,
     bg: Rgb,
+    /// the look that the window was told to have; none inside is the one of the system
+    look: Option<Option<Theme>>,
     done: bool,
 }
 
@@ -125,7 +128,7 @@ impl Live {
         let now = Instant::now();
         let mut l = Live {
             app, window, gpu: Some(gpu), line: line.clone(), t0: now, last: now, flowing: false, owed: 0.0, beat: 1.0 / 60.0, due: None, looked: now, hidden: false,
-            size: (s.width, s.height), dpr, pulled: false, mods: ModifiersState::empty(), dropped: vec![], asking: false, set, cursor: Cursor::Arrow, bg: [-1.0; 3], done: false,
+            size: (s.width, s.height), dpr, pulled: false, mods: ModifiersState::empty(), dropped: vec![], asking: false, set, cursor: Cursor::Arrow, bg: [-1.0; 3], look: None, done: false,
         };
         l.pace();
         l.dress(native);
@@ -236,11 +239,24 @@ impl Live {
             self.cursor = c;
             self.window.set_cursor(match c {
                 Cursor::Arrow => CursorIcon::Default,
+                Cursor::Hand => CursorIcon::Pointer,
                 Cursor::Sideways => CursorIcon::EwResize,
                 Cursor::Text => CursorIcon::Text,
             });
         }
         native.state(self.app.batch.is_none());
+        // the system draws the window's buttons for a light or a dark window, so it has to know which one this is
+        let look = match self.app.set.look { store::Look::System => None, store::Look::Light => Some(Theme::Light), store::Look::Dark => Some(Theme::Dark) };
+        if self.look != Some(look) {
+            self.look = Some(look);
+            self.window.set_theme(look);
+            // a window with a look of its own is not told when the system changes
+            let dark = self.window.theme() == Some(Theme::Dark);
+            if look.is_none() && dark != self.app.sys_dark {
+                self.app.sys_dark = dark;
+                self.app.apply_look(false);
+            }
+        }
         let bg = gfx::Theme::at(self.app.mo.dark.v.clamp(0.0, 1.0), false, self.app.set.accent).bg;
         if bg != self.bg {
             self.bg = bg;
@@ -330,7 +346,7 @@ impl Live {
     }
 
     /// Opens a file dialog of the system. It is made here and waited for on another thread.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     fn ask_files(&mut self, ask: Ask) {
         use wizlab_engine::files::{OWN, SYSTEM, VIDEOS};
         if std::mem::replace(&mut self.asking, true) {
@@ -369,7 +385,7 @@ impl Live {
             }
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     fn ask_files(&mut self, ask: Ask) {
         println!("a dialog would open: {ask:?}");
     }
@@ -451,7 +467,7 @@ impl Live {
             WindowEvent::ThemeChanged(t) => {
                 self.app.sys_dark = t == Theme::Dark;
                 self.app.apply_look(false);
-                self.bg = [-1.0; 3];
+                (self.bg, self.look) = ([-1.0; 3], None);
             }
             WindowEvent::ModifiersChanged(m) => {
                 self.mods = m.state();
@@ -509,7 +525,7 @@ impl ApplicationHandler<Event> for Shell {
             Ok(l) => self.live = Some(l),
             Err(e) => {
                 eprintln!("{e}");
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", windows))]
                 rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("WizLab cannot start").set_description(e).show();
                 el.exit();
             }

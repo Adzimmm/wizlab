@@ -8,9 +8,9 @@ WizLab is a desktop toolbox by Adzim. It has PDF tools, image tools, Video to GI
 | App | Folder | Version | Stack |
 |---|---|---|---|
 | WizLab Mac | `mac/` | 2.4.19 (CFBundleVersion 40) | Swift + SwiftUI, PDFKit, PDFium via `PDFiumBridge.c`, ImageIO, AVFoundation, Vision |
-| WizLab (new) | `rust/` | 0.6.0 | Rust, for Mac only for now (the owner set its Windows version aside): wgpu + winit, the glass renderer of the owner's BeatAI, ffmpeg and yt-dlp as helpers |
+| WizLab (new) | `rust/` | 0.6.1 | Rust, one program for Mac and Windows: wgpu + winit, the glass renderer of the owner's BeatAI, ffmpeg and yt-dlp as helpers |
 
-There was a third, WizLab Windows 1.3.2 (`windows/`, Electron). The owner had it removed on 1 January 2027. Its source is in the git history before that day, and its installer stays on the Releases page.
+There was a third, the old WizLab Windows 1.3.2 (`windows/`, Electron). The owner had it removed on 1 January 2027. Its source is in the git history before that day, and its installer stays on the Releases page.
 
 The owner speaks Malay. Write UI text in English. Write messages to the owner in Malay.
 
@@ -22,7 +22,7 @@ The owner speaks Malay. Write UI text in English. Write messages to the owner in
    - Mac: `mac/scripts/install-wizlab.sh`, `package-ilytools.sh` (CFBundleShortVersionString and CFBundleVersion +1), `package-wizlab-dmg.sh` (release notes) and the `fastHelp` text in `mac/source/Utility.swift`.
    - Rust: `version` in `rust/Cargo.toml`, nothing else.
 5. **Test before claiming something works.**
-   - Never say something was tested on Windows: it has not been.
+   - The Windows version of the Rust app is built on a Mac. Never say it was tested on Windows unless it was.
 6. **Releases:** only the latest Mac DMG is kept, attached to a GitHub Release. Leave the last Windows Setup exe (1.3.2) where it is.
 
 ## Repository layout
@@ -60,6 +60,7 @@ bash mac/scripts/test-image-hub.sh
 ```bash
 cd rust && cargo test               # engine and interface, without a window
 pack/make_mac.sh                    # on a Mac: app, DMG and the zip for updates
+pack/make_windows.sh                # Windows installer, on a Mac or Linux
 ```
 
 ## Known pitfalls (learned the hard way)

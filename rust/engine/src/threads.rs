@@ -43,7 +43,7 @@ fn code(url: &str) -> Option<&str> {
 pub fn open(url: &str, halt: &Halt) -> Res<Post> {
     let curl = if cfg!(target_os = "macos") { "/usr/bin/curl" } else { "curl" };
     // asked as a browser opens a page; without this only an empty frame comes
-    let page = run(Command::new(curl).args(["-fsSL", "--compressed", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "40", "--max-filesize", "20000000",
+    let page = run(Command::new(curl).args(if cfg!(windows) { &[][..] } else { &["--compressed"] }).args(["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-redirs", "5", "--connect-timeout", "15", "--max-time", "40", "--max-filesize", "20000000",
         "-A", "Mozilla/5.0", "-H", "Accept: text/html", "-H", "Sec-Fetch-Mode: navigate", "-w", "\n%{url_effective}", "--", &url.replacen("http://", "https://", 1)]), halt)
         .map_err(|e| if e.halted { e.text } else if e.text.contains("error: 4") { "404 not found".into() } else { "The connection failed.".into() })?;
     let page = String::from_utf8_lossy(&page);

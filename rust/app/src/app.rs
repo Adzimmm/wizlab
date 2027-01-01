@@ -2113,6 +2113,7 @@ impl App {
         match held.or(self.u().hot) {
             Some(Act::Type(..)) => Cursor::Text,
             Some(Act::Slide(..) | Act::TrimFrom | Act::TrimTo) => Cursor::Sideways,
+            Some(Act::Do(_) | Act::Pick(..) | Act::Flip(..) | Act::Bump(..) | Act::Menu(..)) if cfg!(windows) => Cursor::Hand,
             _ => Cursor::Arrow,
         }
     }

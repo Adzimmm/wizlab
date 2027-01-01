@@ -161,7 +161,7 @@ fn ubuf(device: &Device, layout: &BindGroupLayout, bytes: u64, each: u64) -> (Bu
 impl Gpu {
     /// `window` draws on screen; without one the picture can only be read back.
     pub async fn new(window: Option<Arc<Window>>, w: u32, h: u32) -> Result<Gpu, String> {
-        let ways: &[Backends] = if cfg!(target_os = "macos") { &[Backends::METAL] } else { &[Backends::VULKAN] };
+        let ways: &[Backends] = if cfg!(target_os = "macos") { &[Backends::METAL] } else if cfg!(windows) { &[Backends::DX12, Backends::VULKAN] } else { &[Backends::VULKAN] };
         let mut first = None;
         for &way in ways {
             match Gpu::through(way, window.clone(), w, h).await {
@@ -175,6 +175,7 @@ impl Gpu {
     async fn through(way: Backends, window: Option<Arc<Window>>, w: u32, h: u32) -> Result<Gpu, String> {
         let mut desc = InstanceDescriptor::new_without_display_handle();
         desc.backends = way;
+        desc.backend_options.dx12.shader_compiler = Dx12Compiler::Fxc; // every Windows has this one
         let desc = desc.with_env();
         let inst = Instance::new(desc);
         let surface = match window {

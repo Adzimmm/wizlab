@@ -27,7 +27,7 @@ pub(crate) fn curl(args: &[&str], halt: &Halt) -> Res<Vec<u8>> {
 
 pub fn check(current: &str, halt: &Halt) -> Res<Option<Update>> {
     let list = curl(&["--max-time", "30", LIST], halt)?;
-    newest(&list, current)
+    newest(&list, current, std::env::consts::OS)
 }
 
 fn number(v: &str) -> Option<[u32; 3]> {
@@ -37,7 +37,7 @@ fn number(v: &str) -> Option<[u32; 3]> {
 }
 
 /// The newest release that is newer than this one and has a file for this system.
-pub fn newest(list: &[u8], current: &str) -> Res<Option<Update>> {
+pub fn newest(list: &[u8], current: &str, os: &str) -> Res<Option<Update>> {
     let v: serde_json::Value = serde_json::from_slice(list).map_err(|_| "The list of versions could not be read.")?;
     let now = number(current).ok_or("This version has no number.")?;
     let all = v.as_array().ok_or("The list of versions could not be read.")?;
@@ -47,7 +47,7 @@ pub fn newest(list: &[u8], current: &str) -> Res<Option<Update>> {
         .filter_map(|r| {
             let version = r["tag_name"].as_str()?.strip_prefix(TAG)?;
             let n = number(version).filter(|n| *n > now)?;
-            let want = asset(version);
+            let want = asset(version, os);
             let a = r["assets"].as_array()?.iter().find(|a| a["name"] == want.as_str())?;
             let url = a["browser_download_url"].as_str().filter(|u| u.starts_with("https://github.com/Adzimmm/wizlab/releases/download/"))?;
             // without a checksum there is no way to know that the file arrived whole
@@ -58,8 +58,8 @@ pub fn newest(list: &[u8], current: &str) -> Res<Option<Update>> {
         .map(|(_, u)| u))
 }
 /// What the file of a release is called; the packaging scripts use the same names.
-pub fn asset(version: &str) -> String {
-    format!("WizLab-{version}-mac-arm64.zip")
+pub fn asset(version: &str, os: &str) -> String {
+    if os == "windows" { format!("WizLab-Setup-{version}.exe") } else { format!("WizLab-{version}-mac-arm64.zip") }
 }
 
 /// Fetches the file and makes sure that it is the one that was published.
@@ -98,11 +98,18 @@ pub fn install(file: &Path, halt: &Halt) -> Res<()> {
     }
     later(Command::new("/bin/sh").args(["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$2\"", "sh", &std::process::id().to_string()]).arg(app))
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub fn install(file: &Path, _halt: &Halt) -> Res<()> {
+    // the installer waits for this program to end, and opens the new one
+    let keep = std::env::temp_dir().join(file.file_name().unwrap_or_default());
+    std::fs::copy(file, &keep).map_err(|e| e.to_string())?;
+    later(Command::new(keep).args(["/S", "/UPDATE"]))
+}
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn install(_file: &Path, _halt: &Halt) -> Res<()> {
     Err("Updates are installed by your system here.".into())
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn later(c: &mut Command) -> Res<()> {
     c.spawn().map(|_| ()).map_err(|e| format!("The new version could not start: {e}"))
 }
@@ -116,12 +123,13 @@ mod tests {
         let a = |tag: &str, name: &str, more: &str| format!(r#"{{"tag_name":"{tag}","draft":false,"prerelease":false,"body":"b","assets":[{{"name":"{name}","size":5,"browser_download_url":"https://github.com/Adzimmm/wizlab/releases/download/{tag}/{name}"{more}}}]}}"#);
         let sum = r#","digest":"sha256:AB""#;
         let list = format!("[{},{},{},{},{}]",
-            a("v2.4.19", "WizLab.dmg", sum), a("rust-v0.4.0", &asset("0.4.0"), sum), a("rust-v0.10.0", &asset("0.10.0"), sum),
-            a("rust-v0.11.0", &asset("0.11.0"), ""), a("rust-v0.12.0", "WizLab-Setup-0.12.0.exe", sum));
-        let u = newest(list.as_bytes(), "0.3.0").unwrap().unwrap();
+            a("v2.4.19", "WizLab.dmg", sum), a("rust-v0.4.0", &asset("0.4.0", "macos"), sum), a("rust-v0.10.0", &asset("0.10.0", "macos"), sum),
+            a("rust-v0.11.0", &asset("0.11.0", "macos"), ""), a("rust-v0.12.0", &asset("0.12.0", "windows"), sum));
+        let u = newest(list.as_bytes(), "0.3.0", "macos").unwrap().unwrap();
         assert_eq!((u.version.as_str(), u.sha256.as_str(), u.bytes), ("0.10.0", "ab", 5));
-        assert_eq!(newest(list.as_bytes(), "0.10.0").unwrap(), None);
-        assert!(newest(b"{}", "0.3.0").is_err());
+        assert_eq!(newest(list.as_bytes(), "0.3.0", "windows").unwrap().unwrap().version, "0.12.0");
+        assert_eq!(newest(list.as_bytes(), "0.10.0", "macos").unwrap(), None);
+        assert!(newest(b"{}", "0.3.0", "macos").is_err());
     }
 
     #[test]

@@ -169,7 +169,7 @@ impl Text {
         let spare = if cfg!(target_os = "macos") {
             vec!["/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/System/Library/Fonts/SFArabic.ttf"]
         } else {
-            vec!["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+            vec!["C:\\Windows\\Fonts\\seguisym.ttf", "C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\malgun.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
         };
         Text { faces, system, spare, shape: ShapeContext::new(), scale: ScaleContext::new(), runs: HashMap::new(), count: 0, glyphs: HashMap::new(), icons: HashMap::new(), pen: (1, 1, 0), uploads: vec![], stale: false, dpr }
     }

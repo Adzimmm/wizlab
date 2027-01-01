@@ -1,4 +1,4 @@
-//! What belongs to the system: the window's frame, the menu bar, and files opened from outside.
+//! What differs between macOS and Windows: the window's frame, the menu bar, and files opened from outside.
 
 use crate::Event;
 #[cfg(target_os = "macos")]
@@ -11,8 +11,10 @@ use winit::window::{Window, WindowAttributes};
 
 #[cfg(target_os = "macos")]
 pub use mac::*;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
 pub use plain::*;
+#[cfg(windows)]
+pub use win::*;
 
 /// The menus of the Mac's menu bar: name, shortcut and command of every line; `-` is a line between groups.
 #[cfg(target_os = "macos")]
@@ -222,8 +224,70 @@ mod mac {
     }
 }
 
-/// Only for checking the program on a computer without macOS.
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod win {
+    use super::*;
+    use std::os::windows::process::CommandExt;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
+    use winit::platform::windows::{Color, IconExtWindows, WindowAttributesExtWindows, WindowExtWindows};
+    use winit::window::Icon;
+
+    pub fn event_loop() -> Result<EventLoop<Event>, EventLoopError> {
+        EventLoop::with_user_event().build()
+    }
+    pub fn given() -> Vec<PathBuf> {
+        vec![]
+    }
+
+    pub fn dress(a: WindowAttributes) -> WindowAttributes {
+        // the icon is resource 1 of the program itself
+        let big = Icon::from_resource(1, Some(winit::dpi::PhysicalSize::new(256, 256))).ok();
+        let small = Icon::from_resource(1, None).ok();
+        a.with_window_icon(small).with_taskbar_icon(big).with_class_name("WizLab")
+    }
+
+    pub struct Native;
+
+    impl Native {
+        pub fn new(_line: EventLoopProxy<Event>) -> Native {
+            Native
+        }
+        pub fn state(&self, _safe: bool) {}
+        /// Windows has a title bar of its own above the picture.
+        pub fn lights(&self, _w: &Window) -> bool {
+            false
+        }
+        pub fn stretching(&self, _w: &Window) -> bool {
+            false
+        }
+        /// The title bar takes the colour of the background, so both read as one surface.
+        pub fn paint(&self, w: &Window, bg: Rgb, dark: bool) {
+            let c = |v: f32| (v * 255.0).round() as u8;
+            w.set_title_background_color(Some(Color::from_rgb(c(bg[0]), c(bg[1]), c(bg[2]))));
+            let t = if dark { 235 } else { 30 };
+            w.set_title_text_color(Color::from_rgb(t, t, t));
+        }
+        pub fn zoom(&self, w: &Window) {
+            w.set_maximized(!w.is_maximized());
+        }
+    }
+
+    /// Less motion, if the person asked the system for that.
+    pub fn ease() -> (bool, bool) {
+        let mut on = 1i32;
+        let ok = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut on as *mut i32).cast(), 0) };
+        (ok != 0 && on == 0, false)
+    }
+
+    /// Shows a file in its folder.
+    pub fn reveal(p: &Path) {
+        let what = if p.is_dir() { format!("\"{}\"", p.display()) } else { format!("/select,\"{}\"", p.display()) };
+        let _ = std::process::Command::new("explorer").raw_arg(what).spawn();
+    }
+}
+
+/// Only for checking the program on a computer without macOS or Windows.
+#[cfg(not(any(target_os = "macos", windows)))]
 mod plain {
     use super::*;
 

@@ -49,6 +49,8 @@ pub fn paths() -> std::ffi::OsString {
 fn start(c: &mut Command) -> Res<Child> {
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(c, 0);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(c, 0x0800_0000); // no black window
     c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{} could not start: {e}", c.get_program().to_string_lossy()))
 }
 fn end(c: &mut Child) {
@@ -62,6 +64,13 @@ fn end(c: &mut Child) {
             std::thread::sleep(Duration::from_millis(25));
         }
         libc::killpg(c.id() as i32, libc::SIGKILL);
+    }
+    #[cfg(windows)]
+    {
+        let mut k = Command::new("taskkill");
+        std::os::windows::process::CommandExt::creation_flags(&mut k, 0x0800_0000);
+        let _ = k.args(["/T", "/F", "/PID", &c.id().to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        let _ = c.kill();
     }
     let _ = c.wait();
 }
