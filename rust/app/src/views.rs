@@ -8,7 +8,7 @@ use crate::ui::*;
 use std::sync::atomic::Ordering::Relaxed;
 use wizlab_engine::files;
 
-/// The middle of the bar with the icons, and of the one with the title.
+/// The middle of the bar with the icons, and of the two buttons in the corner.
 pub const RAIL_MID: f32 = 43.0;
 pub const BAR_MID: f32 = 31.0;
 const LEFT: f32 = 86.0;
@@ -58,9 +58,9 @@ impl App {
         let dock = mix(h + 20.0, h - 8.0 - DOCK, self.mo.dock.v);
         self.g = Geo {
             rail: rect(8.0, 8.0, 70.0, h - 16.0),
-            top: rect(LEFT, 8.0, w - LEFT - 8.0, 46.0),
+            top: rect(w - 8.0 - 88.0, BAR_MID - 23.0, 88.0, 46.0),
             dock: rect(LEFT, dock, w - LEFT - 8.0, DOCK),
-            page: rect(LEFT, 62.0, w - LEFT - 8.0, h - 62.0),
+            page: rect(LEFT, 48.0, w - LEFT - 8.0, h - 48.0),
         };
     }
     /// A column in the middle of the page that is not wider than `max`.
@@ -92,6 +92,8 @@ impl App {
         ui.zones.clear();
         ui.d.begin(self.w, self.h);
         ui.zone(rect(0.0, 0.0, self.w, self.h), Act::Page, "");
+        // no bar is there, but the window can still be taken at its upper edge
+        ui.zone(rect(0.0, 0.0, self.w, 48.0), Act::Bar, "");
         self.draw_glow(ui);
 
         // the page, whose cards bend the light behind them
@@ -168,33 +170,29 @@ impl App {
             }
         }
     }
+    /// Two buttons in the corner; there is no bar.
     fn draw_top(&mut self, ui: &mut Ui) {
         let th = ui.th;
         let g = self.g.top;
-        ui.d.glass(&[Melt { r: g, round: 23.0, frost: 1.0, tint: th.plate }], PILL, &th, Look::default());
+        ui.d.glass(&[Melt { r: g, round: g.h / 2.0, frost: 1.0, tint: th.plate }], PILL, &th, Look::default());
         ui.zone(g, Act::Bar, "");
-        let right = g.right() - 24.0;
-        icon_button(ui, right, BAR_MID, Icon::Sliders, 17.0, Act::Do(Op::Settings), 0.85, "Settings");
-        icon_button(ui, right - 36.0, BAR_MID, Icon::Folder, 17.0, Act::Do(Op::OpenFolder), 0.85, "Open the folder for new files");
-        let (mut x, end) = (g.x + 20.0, right - 62.0);
-        let name = match self.view {
-            View::Home => "Overview",
-            View::Hub => "Image Tools",
-            View::Tool(t) => t.name(),
-            View::History => "History",
-            View::Settings => "Settings",
-        };
-        if matches!(self.view, View::Tool(_)) && self.rail_at() == 2 {
-            icon_button(ui, x + 2.0, BAR_MID, Icon::Left, 16.0, Act::Do(Op::Leave), 1.0, "Back to tools");
-            x += 24.0;
-            let w = ui.d.text.width("Image Tools", 13.0, 500);
-            let r = rect(x, g.y + 8.0, w, 30.0);
-            ui.d.text("Image Tools", x, BAR_MID, 13.0, 500, th.ink, INK2);
-            ui.zone(r, Act::Do(Op::Hub), "");
-            ui.d.icon(Icon::Right, x + w + 12.0, BAR_MID, 11.0, th.ink, INK3);
-            x += w + 24.0;
+        let mid = g.x + g.w / 2.0;
+        icon_button(ui, mid - 18.0, BAR_MID, Icon::Folder, 17.0, Act::Do(Op::OpenFolder), 0.85, "Open the folder for new files");
+        icon_button(ui, mid + 18.0, BAR_MID, Icon::Sliders, 17.0, Act::Do(Op::Settings), 0.85, "Settings");
+    }
+    /// The way back from a tool to all of them, over its title.
+    pub fn way_back(&mut self, ui: &mut Ui, p: &Pen) {
+        if self.rail_at() != 2 {
+            return;
         }
-        ui.d.fit(name, x, BAR_MID, end - x, 13.0, 600, th.ink, 1.0);
+        let th = ui.th;
+        let act = Act::Do(Op::Leave);
+        let (hv, _) = ui.feel(act);
+        let y = p.y - 15.0;
+        let w = ui.d.text.width("Image Tools", 13.0, 500);
+        ui.d.icon(Icon::Left, p.x + 6.0, y, 14.0, blend(th.ink, th.accent, hv), mix(0.7, 1.0, hv));
+        ui.d.text("Image Tools", p.x + 18.0, y, 13.0, 500, blend(th.ink, th.accent, hv), mix(INK2, 1.0, hv));
+        ui.zone(rect(p.x - 6.0, y - 14.0, w + 32.0, 28.0), act, "Back to tools");
     }
 
     /// What goes on at the left, the button that does the work at the right.
@@ -381,13 +379,19 @@ impl App {
         ui.d.text_at(tip, x + w / 2.0, y + 14.0, 12.0, 500, th.ink, 1.0, 0.5);
     }
 
-    /// The flask is white, so on a light background it stands on the dark plate of its icon.
+    /// The flask on its plate: a dark one in dark mode, a white one in light mode.
     fn draw_logo(&self, ui: &mut Ui, r: Rect) {
-        let Some(l) = self.logo else { return };
-        let light = 1.0 - ui.th.dark;
-        ui.d.fill(r, [0.11, 0.11, 0.118], light, r.w * 0.23);
-        let m = r.w * 0.1 * light;
-        ui.d.photo(l.id, rect(r.x + m, r.y + m, r.w - 2.0 * m, r.h - 2.0 * m), [0.0, 0.0, 1.0, 1.0], 0.0, 1.0);
+        let Some([white, black]) = self.logo else { return };
+        let (dark, round, m) = (ui.th.dark, r.w * 0.23, r.w * 0.1);
+        let c = mix(1.0, 0.11, dark);
+        ui.d.soft(r.x, r.y + r.h * 0.04, r.w, r.h, [0.0; 3], 0.16, round, r.w * 0.12);
+        ui.d.fill(r, [c, c, mix(1.0, 0.118, dark)], 1.0, round);
+        ui.d.ring(r.x, r.y, r.w, r.h, ui.th.ink, 0.14, round, 1.0);
+        for (l, a) in [(white, dark), (black, 1.0 - dark)] {
+            if a > 0.0 {
+                ui.d.photo(l.id, rect(r.x + m, r.y + m, r.w - 2.0 * m, r.h - 2.0 * m), [0.0, 0.0, 1.0, 1.0], 0.0, a);
+            }
+        }
     }
 
     /* ───────── overview ───────── */

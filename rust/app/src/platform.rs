@@ -196,7 +196,7 @@ mod mac {
                 self.apart.set((b[1].frame().origin.x - b[0].frame().origin.x).clamp(18.0, 26.0));
             }
             let apart = self.apart.get();
-            // in the middle of the rail, and as high as the title beside it
+            // in the middle of the rail, and as high as the two buttons in the other corner
             let left = ((RAIL_MID as f64) - size.width / 2.0 - apart).max(9.0);
             let tall = BAR_MID as f64 + size.height / 2.0 + 6.0;
             let mut f = strip.frame();

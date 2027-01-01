@@ -382,7 +382,8 @@ pub struct App {
     watch: Option<(PathBuf, Halt)>,
     watched: usize,
     ids: u32,
-    pub logo: Option<Tex>,
+    /// the flask with a white outline, and with a dark one
+    pub logo: Option<[Tex; 2]>,
     pub qr: Option<Tex>,
     pub qr_img: Option<DynamicImage>,
     pub qr_bad: Option<String>,
@@ -391,6 +392,12 @@ pub struct App {
     pub helpers: (bool, bool),
 }
 
+/// The flask for dark and for light: only its outline and cap differ.
+fn flasks() -> Option<[DynamicImage; 2]> {
+    let s = include_str!("../assets/flask.svg");
+    let draw = |s: &str| wizlab_engine::images::svg(s.as_bytes(), 112).ok();
+    Some([draw(s)?, draw(&s.replace("#ffffff", "#1c1c1e"))?])
+}
 /// The pointer was used for something else, so no hint comes up before it moves again.
 const NEVER: f64 = f64::INFINITY;
 /// Every QR colour is dark enough to be scanned.
@@ -422,8 +429,8 @@ impl App {
             logo: None, qr: None, qr_img: None, qr_bad: None, qr_asked: None, helpers: helpers(), set,
         };
         a.set.recipe = a.set.recipe.min(a.set.recipes.len().saturating_sub(1));
-        if let Ok(i) = wizlab_engine::images::svg(include_bytes!("../assets/flask.svg"), 320) {
-            a.logo = Some(a.tex(&i));
+        if let Some([w, d]) = flasks() {
+            a.logo = Some([a.tex(&w), a.tex(&d)]);
         }
         a.apply_look(true);
         a.find_recent();
@@ -2158,8 +2165,8 @@ impl App {
         for (id, i) in list {
             self.put(id, &i);
         }
-        if let (Some(l), Ok(i)) = (self.logo, wizlab_engine::images::svg(include_bytes!("../assets/flask.svg"), 320)) {
-            self.put(l.id, &i);
+        if let (Some(l), Some(i)) = (self.logo, flasks()) {
+            l.iter().zip(&i).for_each(|(l, i)| { self.put(l.id, i); });
         }
         if let (Some(t), Some(i)) = (self.qr, self.qr_img.clone()) {
             self.put(t.id, &i);

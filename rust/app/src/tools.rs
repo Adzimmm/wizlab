@@ -34,6 +34,7 @@ impl App {
     fn draw_batch(&mut self, ui: &mut Ui, t: Tool) {
         let about = t.about();
         let mut p = self.column(900.0, 22.0);
+        self.way_back(ui, &p);
         heading(ui, &mut p, about.name, about.sub, about.icon, about.tile);
         let r = p.row(26.0);
         let busy = self.batch.is_some();
@@ -486,6 +487,7 @@ impl App {
         let right = 284.0;
         let mut p = Pen::new(all.x, all.y, all.w - right - 20.0, 18.0);
         let chosen = self.big.as_ref().and_then(|b| self.items.iter().find(|i| i.id == b.id && !i.video)).map(|i| (i.id, files::name(&i.path), i.w, i.h, i.tex));
+        self.way_back(ui, &p);
         let r = p.row(46.0);
         let x = soft_right(ui, r.right(), r.y + 20.0, Some(Icon::Plus), "Open Image", Act::Do(Op::Add), "");
         ui.d.fit(t.name(), r.x, r.y + 12.0, x - r.x, 24.0, 600, th.ink, 1.0);
@@ -635,6 +637,7 @@ impl App {
         let gif = t == Tool::Gif;
         let about = t.about();
         let mut p = self.column(1140.0, 24.0);
+        self.way_back(ui, &p);
         heading(ui, &mut p, about.name, about.sub, about.icon, about.tile);
         let any = self.shown().next().is_some();
         let made = self.big.as_ref().is_some_and(|b| b.gif.is_some()) || self.shown().any(|i| matches!(i.state, State::Done(..)));
@@ -821,6 +824,7 @@ impl App {
     fn draw_download(&mut self, ui: &mut Ui) {
         let about = Tool::Download.about();
         let mut p = self.column(820.0, 26.0);
+        self.way_back(ui, &p);
         heading(ui, &mut p, about.name, about.sub, about.icon, about.tile);
         let r = p.row(18.0);
         let mut x = r.x;
@@ -962,6 +966,7 @@ impl App {
     fn draw_qr(&mut self, ui: &mut Ui) {
         let about = Tool::Qr.about();
         let mut p = self.column(1020.0, 24.0);
+        self.way_back(ui, &p);
         heading(ui, &mut p, about.name, about.sub, about.icon, about.tile);
         let side = 330.0;
         let mut q = Pen::new(p.x, p.row(0.0).y, p.w - side - 20.0, 20.0);
