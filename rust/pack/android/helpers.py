@@ -1,6 +1,6 @@
 """Gets Python, yt-dlp, ffmpeg and QuickJS for Android, as the project youtubedl-android publishes them, and lays them out for WizLab.
 helpers.py <folder to keep downloads in> <folder for the app> <abi>..."""
-import hashlib, io, pathlib, shutil, sys, urllib.request, zipfile
+import hashlib, io, pathlib, shutil, subprocess, sys, tempfile, urllib.request, zipfile
 BASE = "https://repo1.maven.org/maven2/io/github/junkfood02/youtubedl-android"
 V = "0.18.1"
 SUMS = {"library": "579b5fb480892b1abc2b218c2089699d52759cc8d7ba256bf876453f0365faef", "ffmpeg": "0a87ffa6cf912b0fe76c1a99b9107f543ee2f247935fae2c71f0822eb7bc5f49"}
@@ -35,23 +35,51 @@ def aar(name):
     return zipfile.ZipFile(get(keep / f, f"{BASE}/{name}/{V}/{f}", SUMS[name]))
 
 
-def gallery():
-    """One file that Python can start, like the one of yt-dlp."""
+DAY = (2026, 1, 1, 0, 0, 0)
+
+
+def translated(files):
+    """The same files, and what Python makes of them at the first start, which takes a phone a long time. Needs the Python of the phone, 3.12."""
+    py = shutil.which("python3.12")
+    if not py:
+        print("python3.12 is not here: the first download after an installation will be slow")
+        return files
+    with tempfile.TemporaryDirectory() as d:
+        for n, b in files.items():
+            if n.endswith(".py"):
+                f = pathlib.Path(d, n)
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(b)
+        # some files of Python's own tests are wrong on purpose, so its word about that does not count
+        subprocess.run([py, "-I", "-m", "compileall", "-q", "-j0", "--invalidation-mode", "unchecked-hash", "-s", d, d], stdout=subprocess.DEVNULL)
+        new = {f.relative_to(d).as_posix(): f.read_bytes() for f in sorted(pathlib.Path(d).rglob("*.pyc"))}
+    return {**files, **new}
+
+
+def program(files):
     whole = io.BytesIO()
     with zipfile.ZipFile(whole, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as to:
-        add = lambda n, d: to.writestr(zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0)), d, zipfile.ZIP_DEFLATED)
-        add("__main__.py", "import sys\nfrom gallery_dl import main\nsys.exit(main())\n")
-        for path, want in WHEELS:
-            z = zipfile.ZipFile(get(keep / path.split("/")[-1], f"https://files.pythonhosted.org/packages/{path}", want))
-            for n in z.namelist():
-                if ".data/" not in n and not n.endswith("/"):
-                    add(n, z.read(n))
+        for n, b in translated(files).items():
+            to.writestr(zipfile.ZipInfo(n, DAY), b, zipfile.ZIP_DEFLATED)
     return whole.getvalue()
 
 
+def ytdlp():
+    z = zipfile.ZipFile(get(keep / f"yt-dlp-{YT}", f"https://github.com/yt-dlp/yt-dlp/releases/download/{YT}/yt-dlp", YT_SUM))
+    return program({n: z.read(n) for n in z.namelist() if not n.endswith("/")})
+
+
+def gallery():
+    """One file that Python can start, like the one of yt-dlp."""
+    files = {"__main__.py": b"import sys\nfrom gallery_dl import main\nsys.exit(main())\n"}
+    for path, want in WHEELS:
+        z = zipfile.ZipFile(get(keep / path.split("/")[-1], f"https://files.pythonhosted.org/packages/{path}", want))
+        files |= {n: z.read(n) for n in z.namelist() if ".data/" not in n and not n.endswith("/")}
+    return program(files)
+
+
 lib, ff = aar("library"), aar("ffmpeg")
-yt = get(keep / f"yt-dlp-{YT}", f"https://github.com/yt-dlp/yt-dlp/releases/download/{YT}/yt-dlp", YT_SUM).read_bytes()
-gal = gallery()
+yt, gal = ytdlp(), gallery()
 for abi in abis:
     out = app / abi
     (out / "lib").mkdir(parents=True, exist_ok=True)
@@ -64,6 +92,7 @@ for abi in abis:
     with zipfile.ZipFile(out / "assets/tools.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as to:
         for where, z, n in (("python", lib, "python"), ("ffmpeg", ff, "ffmpeg")):
             inner = zipfile.ZipFile(io.BytesIO(z.read(f"jni/{abi}/lib{n}.zip.so")))
+            files = {}
             for i in inner.infolist():
                 p = f"{where}/{i.filename}"
                 if ".." in p.split("/") or i.is_dir():
@@ -71,7 +100,9 @@ for abi in abis:
                 if i.external_attr >> 28 == 0xA:
                     links.append(f"{p}\t{inner.read(i).decode()}")
                 else:
-                    to.writestr(zipfile.ZipInfo(p, (2026, 1, 1, 0, 0, 0)), inner.read(i), zipfile.ZIP_DEFLATED)
-        to.writestr(zipfile.ZipInfo("yt-dlp", (2026, 1, 1, 0, 0, 0)), yt, zipfile.ZIP_STORED)
-        to.writestr(zipfile.ZipInfo("gallery-dl", (2026, 1, 1, 0, 0, 0)), gal, zipfile.ZIP_STORED)
+                    files[p] = inner.read(i)
+            for p, b in (translated(files) if where == "python" else files).items():
+                to.writestr(zipfile.ZipInfo(p, DAY), b, zipfile.ZIP_DEFLATED)
+        to.writestr(zipfile.ZipInfo("yt-dlp", DAY), yt, zipfile.ZIP_STORED)
+        to.writestr(zipfile.ZipInfo("gallery-dl", DAY), gal, zipfile.ZIP_STORED)
     (out / "assets/links.txt").write_text("\n".join(links) + "\n")

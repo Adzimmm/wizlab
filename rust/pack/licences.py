@@ -57,7 +57,7 @@ if PHONE:
     with open(os.path.join(ROOT, "pack/android/GPL-3.txt"), encoding="utf8") as o:
         print("\n" + "=" * 78 + "\nThe helpers\n" + "=" * 78 + """
 
-WizLab starts these programs; they are not part of it. They are unchanged: yt-dlp and gallery-dl from their makers, the others as youtubedl-android publishes them.
+WizLab starts these programs; they are not part of it. yt-dlp and gallery-dl come from their makers, the others from youtubedl-android. Their code is unchanged; only what Python makes of it at the first start was added.
 FFmpeg (ffmpeg, ffprobe and their libraries): GPL version 3, text below. Source: https://github.com/FFmpeg/FFmpeg
 yt-dlp: The Unlicense, with parts under other licences. Source: https://github.com/yt-dlp/yt-dlp
 gallery-dl: GPL version 2, text at the end. Source: https://codeberg.org/mikf/gallery-dl

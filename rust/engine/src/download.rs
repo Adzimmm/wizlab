@@ -386,6 +386,9 @@ fn finish(f: &Path, kind: Kind, save: &Policy, halt: &Halt) -> Res<Vec<PathBuf>>
     let want = kind.ext();
     let has = f.extension().unwrap_or_default().to_string_lossy().to_lowercase();
     let mut file = f.to_path_buf();
+    // a link may lead to a picture or a GIF, which is taken as it is
+    let still = ["jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "bmp", "tif", "tiff", "svg"].contains(&has.as_str());
+    let want = if still && !kind.sound() { has.clone() } else { want };
     if has != want {
         let out = dir.join(format!("{old}.out.{want}"));
         let say = |e: crate::proc::Wrong| if e.halted { e.text } else { format!("The file could not be prepared: {}", e.last()) };
@@ -533,7 +536,7 @@ mod tests {
                         Some(f) => (format!("206 Partial Content\r\nContent-Range: bytes {f}-{}/{}", body.len() - 1, body.len()), &body[f..]),
                         None => ("200 OK\r\nAccept-Ranges: bytes".into(), &body[..]),
                     };
-                    let _ = s.write_all(format!("HTTP/1.1 {code}\r\nContent-Type: video/mp4\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", part.len()).as_bytes());
+                    let _ = s.write_all(format!("HTTP/1.1 {code}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", if ask.contains(".png") { "image/png" } else { "video/mp4" }, part.len()).as_bytes());
                     let _ = s.write_all(part);
                 });
             }
@@ -598,6 +601,12 @@ mod tests {
         *slot(&url).lock().unwrap() = Some((Instant::now(), "{}".into()));
         fetch(&url, &How { kind: Kind::Mkv, ..Default::default() }, &save, &halt, |_| {}).unwrap();
         assert_eq!(std::fs::read_dir(&out).unwrap().count(), 9);
+        let mut png = vec![];
+        image::DynamicImage::new_rgb8(40, 30).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let other = Policy { folder: d.path().join("pictures"), suffix: String::new() };
+        let f = fetch(&format!("{}/foto.png", site(png.clone())), &How::default(), &other, &halt, |_| {}).unwrap();
+        assert_eq!((f.len(), f[0].file_name().unwrap().to_str().unwrap()), (1, "foto.png"));
+        assert_eq!(std::fs::read(&f[0]).unwrap(), png);
         let e = fetch(&format!("{base}/none"), &How::default(), &save, &halt, |_| {}).unwrap_err();
         assert!(e.contains("gone"), "{e}");
         assert_eq!(std::fs::read_dir(&out).unwrap().count(), 9);

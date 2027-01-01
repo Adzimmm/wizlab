@@ -861,6 +861,9 @@ impl App {
             News::Renewed(r) => {
                 let lost = !self.helpers.1;
                 (self.renewing, self.helpers) = (false, helpers());
+                if matches!(r, Ok(Some(_))) {
+                    self.crew.warm();
+                }
                 // what did not work is tried again in an hour
                 self.set.renewed = if r.is_ok() { now() } else { now() - 19 * 3600 };
                 if lost && self.helpers.1 {
