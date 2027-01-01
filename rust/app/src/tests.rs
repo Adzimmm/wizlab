@@ -43,7 +43,7 @@ impl Hand {
     }
     fn press(&mut self, act: &str) {
         (0..40).for_each(|_| self.frame());
-        let r = self.a.u().zones.iter().rev().find(|z| format!("{:?}", z.act) == act).unwrap_or_else(|| panic!("no {act} to press")).r;
+        let r = self.a.reach(act).unwrap_or_else(|| panic!("no {act} to press"));
         self.a.point(r.x + r.w / 2.0, r.y + r.h / 2.0);
         self.a.press();
         self.frame();
@@ -77,20 +77,17 @@ fn every_page_can_be_drawn_at_every_size() {
             h.a.add_links("https://example.com/1 https://example.com/2");
             h.until("the pictures are read", |a| a.items.iter().all(|i| i.img.is_some() || i.bad.is_some()));
         }
-        for (w, hh) in [(760.0, 560.0), (1280.0, 800.0), (2560.0, 1400.0)] {
+        for (w, hh) in [(880.0, 600.0), (1280.0, 800.0), (2560.0, 1400.0)] {
             h.a.resize(w, hh);
-            for op in Tool::all().map(Op::Open).chain([Op::Home, Op::History, Op::Settings]) {
+            for op in Tool::all().map(Op::Open).chain([Op::Home, Op::Hub, Op::History, Op::Settings]) {
                 h.a.run(op);
                 (0..4).for_each(|_| h.frame());
                 // the whole page, also what is further down
                 h.a.point(w / 2.0, hh / 2.0);
                 h.a.wheel(0.0, 5000.0);
                 h.frame();
-                h.a.point(w - 60.0, hh / 2.0);
-                h.a.wheel(0.0, 5000.0);
-                h.frame();
+                assert_eq!(h.a.scroll, h.a.most);
             }
-            h.a.run(Op::Side);
         }
         h.a.run(Op::FlipLook);
     }
@@ -104,7 +101,7 @@ fn a_recipe_starts_when_pictures_are_dropped_on_it() {
     // elsewhere, nothing starts by itself
     h.a.dropped(vec![a.clone()]);
     h.until("read", |a| a.items.iter().all(|i| i.img.is_some()));
-    assert!(h.a.batch.is_none() && h.a.view == View::Tool(Tool::Convert) && h.out().is_empty());
+    assert!(h.a.batch.is_none() && h.a.view == View::Hub && h.out().is_empty());
     h.a.run(Op::Clear);
 
     h.a.run(Op::Open(Tool::Recipes));
@@ -116,6 +113,52 @@ fn a_recipe_starts_when_pictures_are_dropped_on_it() {
     let big = wizlab_engine::images::decode(&h.d.path().join("out/kedai_WizLab.webp")).unwrap();
     assert_eq!((big.width(), big.height()), (1920, 960));
     assert_eq!(std::fs::read(&a).unwrap(), before, "the original is only read");
+}
+
+#[test]
+fn files_find_their_page_and_history_finds_them_again() {
+    let mut h = Hand::new();
+    let p = h.photo("kedai.png", 200, 100);
+    h.a.dropped(vec![p.clone()]);
+    assert_eq!(h.a.view, View::Hub);
+    h.until("it is shown", |a| a.big.as_ref().is_some_and(|b| b.before.is_some()));
+    h.press("Do(Open(Convert))");
+    assert_eq!(h.a.items.len(), 1, "the tool has the same picture");
+
+    // a list to choose from, with the mouse and with the keys
+    h.press("Pick(0, Format, 3)");
+    assert_eq!(h.a.rec().out.format.unwrap().name(), "JPEG");
+    h.press("Menu(0, Format)");
+    h.frame();
+    h.a.key(Press::Up, None);
+    assert_eq!(h.a.rec().out.format.unwrap().name(), "PNG");
+    h.a.key(Press::Down, None);
+    h.a.key(Press::Esc, None);
+    assert!(h.a.menu.is_none() && h.a.view == View::Tool(Tool::Convert), "the list closes before the page does");
+    h.press("Do(Run)");
+    h.until("done", |a| a.batch.is_none() && matches!(a.items[0].state, State::Done(..)));
+    assert_eq!(h.out(), ["kedai_WizLab.jpg"]);
+
+    h.a.key(Press::Esc, None);
+    assert_eq!(h.a.view, View::Hub);
+    h.a.key(Press::Esc, None);
+    assert_eq!(h.a.view, View::Home);
+    assert!(h.a.recent.first().is_some_and(|f| f.ends_with("out/kedai_WizLab.jpg")), "{:?}", h.a.recent);
+
+    h.a.run(Op::Clear);
+    h.a.run(Op::History);
+    h.press("Do(Reopen(0))");
+    assert!(h.a.view == View::Tool(Tool::Convert) && h.a.items[0].path == p);
+    h.a.run(Op::History);
+    h.press("Do(Forget(0))");
+    assert!(h.a.history.is_empty() && p.is_file() && h.out().len() == 1, "only the line goes away");
+
+    // a video goes where videos are trimmed, even before it is read
+    let v = h.d.path().join("klip.mp4");
+    std::fs::write(&v, b"not really a video").unwrap();
+    h.a.run(Op::Home);
+    h.a.dropped(vec![v]);
+    assert_eq!(h.a.view, View::Tool(Tool::Gif));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # WizLab Rust
 
-Image, video, download and QR tools for macOS and Windows, with the glass interface of BeatAI. Written in Rust. It stands beside the Swift and Electron apps in this repository: its name, its settings folder and its app id are its own, so installing it replaces nothing. It has no PDF tools.
+Image, video, download and QR tools for macOS and Windows, arranged like WizLab for Mac and made of the glass of BeatAI. Written in Rust. It stands beside the Swift and Electron apps in this repository: its name, its settings folder and its app id are its own, so installing it replaces nothing. It has no PDF tools.
 
 | | |
 |---|---|
@@ -19,7 +19,7 @@ The originals are only read; every result is a new file, and a taken name gets a
 
 ## Layout
 - `engine/` is everything that works on files. It knows nothing of windows or screens, so another interface (Android) can use it as it is: give it a folder for its helper programs with `proc::own_tools()`.
-- `app/` is the interface. `src/app.rs` holds the state and what every command does, `src/panel.rs` and `src/views.rs` draw it, `src/work.rs` runs the engine on other threads, `src/gfx/` is the glass renderer from BeatAI (wgpu: Metal, DirectX 12, Vulkan), `src/main.rs` and `src/platform.rs` are the window on each system.
+- `app/` is the interface. `src/app.rs` holds the state and what every command does, `src/views.rs` (the window, Overview, Image Tools, History, Settings) and `src/tools.rs` (a page for each tool) draw it out of `src/parts.rs`, `src/work.rs` runs the engine on other threads, `src/gfx/` is the glass renderer from BeatAI (wgpu: Metal, DirectX 12, Vulkan), `src/main.rs` and `src/platform.rs` are the window on each system.
 - `pack/` makes the installers and the icons.
 
 ## Build

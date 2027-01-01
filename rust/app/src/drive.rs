@@ -104,10 +104,10 @@ pub fn run(path: &str) {
             "run" => {
                 let id = |v: &App| v.items.first().map(|i| i.id).or(v.links.first().map(|l| l.id)).unwrap_or(0);
                 let op = match rest {
-                    "Home" => Op::Home, "History" => Op::History, "Settings" => Op::Settings, "Side" => Op::Side, "Run" => Op::Run, "Clear" => Op::Clear, "Back" => Op::Back,
+                    "Home" => Op::Home, "History" => Op::History, "Settings" => Op::Settings, "Hub" => Op::Hub, "Leave" => Op::Leave, "Run" => Op::Run, "Clear" => Op::Clear, "Stars" => Op::Stars, "ReportBatch" => Op::ReportBatch,
                     "Choose" => Op::Choose(id(&r.app)), "PlayGif" => Op::PlayGif, "NewRecipe" => Op::NewRecipe, "AskDropRecipe" => Op::AskDropRecipe, "DropRecipe" => Op::DropRecipe, "Undo" => Op::Undo, "CopyQr" => Op::CopyQr,
                     "Report" => Op::Report, "Quit" => Op::Quit, "CloseSheet" => Op::CloseSheet, "CheckUpdate" => Op::CheckUpdate,
-                    s => s.strip_prefix("Recipe ").map(|n| Op::Recipe(n.parse().unwrap())).or(s.strip_prefix("AddStep ").map(|n| Op::AddStep(n.parse().unwrap()))).unwrap_or_else(|| panic!("no command {s}")),
+                    s => s.strip_prefix("Recipe ").map(|n| Op::Recipe(n.parse().unwrap())).or(s.strip_prefix("AddStep ").map(|n| Op::AddStep(n.parse().unwrap()))).or(s.strip_prefix("Accent ").map(|n| Op::Accent(n.parse().unwrap()))).unwrap_or_else(|| panic!("no command {s}")),
                 };
                 r.app.run(op);
             }
@@ -120,7 +120,7 @@ pub fn run(path: &str) {
             "links" => println!("  {} links", r.app.add_links(rest)),
             "paste" => r.app.pasted(Some(rest.into()), None),
             "press" => {
-                let z = r.app.u().zones.iter().rev().find(|z| format!("{:?}", z.act) == rest).map(|z| z.r);
+                let z = r.app.reach(rest);
                 match z {
                     Some(z) => r.click(z.x + z.w / 2.0, z.y + z.h / 2.0),
                     None => {
@@ -146,7 +146,7 @@ pub fn run(path: &str) {
                 let (m, k) = rest.rsplit_once('+').unwrap_or(("", rest));
                 r.app.mods = Mods { cmd: m.contains("cmd"), shift: m.contains("shift"), alt: m.contains("alt") };
                 let c = k.chars().next().unwrap();
-                let key = match k { "enter" => Press::Enter, "esc" => Press::Esc, "tab" => Press::Tab, "back" => Press::Back, "left" => Press::Left, "right" => Press::Right, "home" => Press::Home, "end" => Press::End, "space" => Press::Char(' '), _ => Press::Char(c) };
+                let key = match k { "enter" => Press::Enter, "esc" => Press::Esc, "tab" => Press::Tab, "back" => Press::Back, "up" => Press::Up, "down" => Press::Down, "left" => Press::Left, "right" => Press::Right, "home" => Press::Home, "end" => Press::End, "space" => Press::Char(' '), _ => Press::Char(c) };
                 r.app.key(key, (k.len() == 1).then_some(k));
                 r.app.mods = Mods::default();
             }
@@ -168,6 +168,7 @@ pub fn run(path: &str) {
                     "done" => a.items.iter().filter(|i| matches!(i.state, State::Done(..))).count().to_string() + "/" + &a.items.len().to_string(),
                     "toast" => a.toast.as_ref().map_or("none".into(), |t| t.text.clone()),
                     "over" => a.over.as_ref().map_or("none".into(), |o| o.1.clone()),
+                    "scroll" => format!("{} of {}", a.scroll, a.most),
                     "view" => format!("{:?}", a.view),
                     "rec" => format!("{:?}", a.rec()),
                     "qr" => a.qr_now().what.text().unwrap_or_else(|e| e),

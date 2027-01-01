@@ -5,11 +5,12 @@ mod app;
 #[cfg(feature = "drive")]
 mod drive;
 mod gfx;
-mod panel;
+mod parts;
 mod platform;
 mod store;
 #[cfg(test)]
 mod tests;
+mod tools;
 mod ui;
 mod views;
 mod work;
@@ -89,11 +90,11 @@ struct Live {
 impl Live {
     fn new(el: &ActiveEventLoop, line: &EventLoopProxy<Event>, native: &Native, given: Vec<PathBuf>) -> Result<Live, String> {
         let set = Settings::load();
-        let mut size = set.size.unwrap_or([1240.0, 800.0]);
-        let mut attrs = Window::default_attributes().with_title("WizLab").with_visible(false).with_min_inner_size(LogicalSize::new(760.0, 560.0));
+        let mut size = set.size.unwrap_or([1400.0, 880.0]);
+        let mut attrs = Window::default_attributes().with_title("WizLab").with_visible(false).with_min_inner_size(LogicalSize::new(880.0, 600.0));
         if let Some(m) = el.primary_monitor().or_else(|| el.available_monitors().next()) {
             let room = m.size().to_logical::<f64>(m.scale_factor());
-            size = [size[0].min(room.width - 24.0).max(760.0), size[1].min(room.height - 100.0).max(560.0)];
+            size = [size[0].min(room.width - 24.0).max(880.0), size[1].min(room.height - 100.0).max(600.0)];
             if !MAC {
                 let at = m.position().to_logical::<f64>(m.scale_factor());
                 attrs = attrs.with_position(LogicalPosition::new(at.x + (room.width - size[0]) / 2.0, at.y + ((room.height - size[1]) / 2.0 - 30.0).max(0.0)));
@@ -237,7 +238,7 @@ impl Live {
             });
         }
         native.state(self.app.batch.is_none());
-        let bg = gfx::Theme::at(self.app.mo.dark.v.clamp(0.0, 1.0), false).bg;
+        let bg = gfx::Theme::at(self.app.mo.dark.v.clamp(0.0, 1.0), false, self.app.set.accent).bg;
         if bg != self.bg {
             self.bg = bg;
             native.paint(&self.window, bg, self.app.mo.dark.v > 0.5);

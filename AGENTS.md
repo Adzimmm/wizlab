@@ -46,7 +46,7 @@ The owner speaks Malay. Write UI text in English. Write messages to the owner in
 - `windows/native/wizbridge/PDFiumBridge.c`: the same bridge as the Mac one, with a Windows shim. It is built into `wizbridge.dll` with zig.
 - `windows/app/tests/`: Vitest engine tests (`tests/engine`) and a Playwright-for-Electron UI run with screenshots (`tests/ui/screens.mjs`).
 - `rust/`: WizLab Rust. Read `rust/README.md` first.
-  - The owner wants no PDF tools in it, and the look of BeatAI.
+  - The owner wants no PDF tools in it. The layout and the tool icons are those of WizLab Mac (`mac/source/`); only the glass style comes from BeatAI.
   - `engine/` must stay free of anything about windows and screens, because it is meant for Android later.
   - It has its own app id, settings folder and release tags (`rust-v…`), so it never replaces the other two apps.
 - `sync-from-sources.sh`: copies the owner's working folders into this repo. It only works on the owner's Mac.

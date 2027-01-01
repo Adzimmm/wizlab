@@ -4,7 +4,7 @@ use crate::app::Tool;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use wizlab_engine::download::How;
+use wizlab_engine::download::{How, Kind};
 use wizlab_engine::images::Format;
 use wizlab_engine::recipe::*;
 
@@ -20,7 +20,8 @@ pub enum Look {
 pub struct Settings {
     pub size: Option<[f64; 2]>,
     pub look: Look,
-    pub side: bool,
+    /// which of the accent colours
+    pub accent: u8,
     pub folder: PathBuf,
     pub suffix: String,
     pub stars: Vec<Tool>,
@@ -38,6 +39,8 @@ pub struct Settings {
     pub gif: (u32, u32, bool),
     pub video: (u64, u32, bool, f32),
     pub how: How,
+    /// the kind of file chosen for videos, and the one for sound
+    pub kinds: (Kind, Kind),
     pub updates: bool,
     pub asked: u64,
     pub qr: QrSet,
@@ -48,7 +51,7 @@ impl Default for Settings {
         Settings {
             size: None,
             look: Look::System,
-            side: true,
+            accent: 0,
             folder: dirs::download_dir().unwrap_or_else(|| home.join("Downloads")),
             suffix: "_WizLab".into(),
             stars: vec![],
@@ -64,6 +67,7 @@ impl Default for Settings {
             gif: (480, 15, true),
             video: (16_000_000, 1280, true, 0.6),
             how: How::default(),
+            kinds: (Kind::Mp4, Kind::Mp3),
             updates: true,
             asked: 0,
             qr: QrSet::default(),
@@ -115,6 +119,9 @@ pub struct Entry {
     pub when: u64,
     pub tool: String,
     pub from: String,
+    /// where the original is
+    #[serde(default)]
+    pub path: Option<PathBuf>,
     pub to: Option<PathBuf>,
     pub note: String,
     pub before: u64,

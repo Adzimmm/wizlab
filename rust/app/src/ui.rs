@@ -83,7 +83,7 @@ pub struct Ui {
 
 impl Ui {
     pub fn new(dpr: f32, bundled: bool) -> Ui {
-        Ui { d: Draw::new(dpr, bundled), th: Theme::at(0.0, false), zones: vec![], at: (-1e3, -1e3), hot: None, held: None, touch: HashMap::new(), calm: false }
+        Ui { d: Draw::new(dpr, bundled), th: Theme::at(0.0, false, 0), zones: vec![], at: (-1e3, -1e3), hot: None, held: None, touch: HashMap::new(), calm: false }
     }
     pub fn zone(&mut self, r: Rect, act: Act, tip: &'static str) {
         self.zones.push(Zone { r, act, tip });

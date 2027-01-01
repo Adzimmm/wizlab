@@ -2,7 +2,7 @@
 
 use crate::Event;
 #[cfg(target_os = "macos")]
-use crate::app::{Op, Tool};
+use crate::app::{HUB, Op, Tool};
 use crate::gfx::Rgb;
 use std::path::{Path, PathBuf};
 use winit::error::EventLoopError;
@@ -20,8 +20,7 @@ pub use win::*;
 #[cfg(target_os = "macos")]
 fn bar() -> Vec<(&'static str, Vec<(&'static str, &'static str, Op)>)> {
     let line = ("-", "", Op::Nothing);
-    let mut tools: Vec<_> = vec![("All Tools", "cmd+1", Op::Home), line];
-    tools.extend(Tool::all().map(|t| (t.name(), "", Op::Open(t))));
+    let tools = HUB.into_iter().map(|t| (t.name(), "", Op::Open(t))).collect();
     vec![
         ("File", vec![
             ("Add Files…", "cmd+o", Op::Add),
@@ -34,10 +33,13 @@ fn bar() -> Vec<(&'static str, Vec<(&'static str, &'static str, Op)>)> {
         ("Edit", vec![("Paste", "cmd+v", Op::Paste), ("Find a Tool", "cmd+f", Op::Find)]),
         ("Tools", tools),
         ("View", vec![
-            ("History", "cmd+2", Op::History),
+            ("Overview", "cmd+1", Op::Home),
+            ("Recipes", "cmd+2", Op::Open(Tool::Recipes)),
+            ("Image Tools", "cmd+3", Op::Hub),
+            ("Media Downloader", "cmd+4", Op::Open(Tool::Download)),
+            ("History", "cmd+5", Op::History),
             ("Settings", "cmd+,", Op::Settings),
             line,
-            ("Show or Hide the List", "cmd+b", Op::Side),
             ("Light or Dark", "", Op::FlipLook),
         ]),
     ]
@@ -46,6 +48,7 @@ fn bar() -> Vec<(&'static str, Vec<(&'static str, &'static str, Op)>)> {
 #[cfg(target_os = "macos")]
 mod mac {
     use super::*;
+    use crate::views::{BAR_MID, RAIL_MID};
     use muda::accelerator::Accelerator;
     use muda::{AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem as Usual, Submenu};
     use objc2::rc::Retained;
@@ -193,8 +196,9 @@ mod mac {
                 self.apart.set((b[1].frame().origin.x - b[0].frame().origin.x).clamp(18.0, 26.0));
             }
             let apart = self.apart.get();
-            let left = (80.0 - size.width - apart * 2.0).min(24.0);
-            let tall = 32.0 + size.height / 2.0 + 6.0;
+            // in the middle of the rail, and as high as the title beside it
+            let left = ((RAIL_MID as f64) - size.width / 2.0 - apart).max(9.0);
+            let tall = BAR_MID as f64 + size.height / 2.0 + 6.0;
             let mut f = strip.frame();
             let top = win.frame().size.height;
             if (f.size.height - tall).abs() > 0.1 || (f.origin.y - (top - tall)).abs() > 0.1 {
@@ -203,7 +207,7 @@ mod mac {
                 strip.setFrame(f);
             }
             for (i, b) in b.iter().enumerate() {
-                let at = NSPoint::new(left + i as f64 * apart, tall - 32.0 - size.height / 2.0);
+                let at = NSPoint::new(left + i as f64 * apart, tall - BAR_MID as f64 - size.height / 2.0);
                 let now = b.frame().origin;
                 if (now.x - at.x).abs() + (now.y - at.y).abs() > 0.1 {
                     b.setFrameOrigin(at);

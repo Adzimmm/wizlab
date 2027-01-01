@@ -6,7 +6,7 @@ for a in "$@"; do
   case $a in
     -lgcc|-lgcc_eh|-lgcc_s|-lmsvcrt|-lmingwex|-lmingw32|-l:libpthread.a|-Wl,--disable-auto-image-base|-Wl,--dynamicbase) ;;
     # newer compilers ask for no C library here and name their own; Zig's is the one that is used
-    -nolibc|--unwindlib=*) ;;
+    -nolibc|--unwindlib=*|-Wl,-O1) ;;
     --target=*|-Wl,-Bdynamic|-Wl,-Bstatic) ;;
     -lwindows.*)
       for f in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/windows_x86_64_gnullvm-*/lib/lib"${a#-l}".a; do

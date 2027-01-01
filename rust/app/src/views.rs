@@ -1,37 +1,38 @@
-//! What lies under the glass, and the glass around it: the lanes of tools, pictures, videos, downloads, history and settings.
+//! The window around the tools, and the pages that are not a tool. The arrangement is that of WizLab for Mac; the glass is new.
 
 use crate::app::*;
 use crate::gfx::*;
-use crate::panel::{Pen, seen};
-use crate::store::now;
+use crate::parts::*;
+use crate::store::{Look as Mode, now};
 use crate::ui::*;
-use std::path::Path;
 use std::sync::atomic::Ordering::Relaxed;
 use wizlab_engine::files;
-use wizlab_engine::video::LONGEST;
 
-const LANE: f32 = 58.0;
-const LINE: f32 = 32.0;
-const PANEL_W: f32 = 300.0;
+/// The middle of the bar with the icons, and of the one with the title.
+pub const RAIL_MID: f32 = 43.0;
+pub const BAR_MID: f32 = 31.0;
+const LEFT: f32 = 86.0;
+const DOCK: f32 = 60.0;
+
+pub const HERE: &str = if cfg!(target_os = "macos") { "this Mac" } else { "this computer" };
+pub const SHOW: &str = if cfg!(target_os = "macos") { "Show in Finder" } else { "Show in folder" };
+
+const RAIL: [(Icon, &str, Op); 6] = [
+    (Icon::House, "Overview", Op::Home), (Icon::Recipe, "Recipes", Op::Open(Tool::Recipes)), (Icon::Photos, "Image Tools", Op::Hub),
+    (Icon::DownCircle, "Media Downloader", Op::Open(Tool::Download)), (Icon::History, "History", Op::History), (Icon::Sliders, "Settings", Op::Settings),
+];
 
 /// The largest box of this shape inside another, in the middle.
-fn inside(r: Rect, w: f32, h: f32) -> Rect {
+pub fn inside(r: Rect, w: f32, h: f32) -> Rect {
     let k = (r.w / w.max(1.0)).min(r.h / h.max(1.0));
     let (w, h) = (w * k, h * k);
     rect(r.x + (r.w - w) / 2.0, r.y + (r.h - h) / 2.0, w, h)
 }
-fn clock(t: f64) -> String {
+pub fn clock(t: f64) -> String {
     format!("{}:{:04.1}", (t / 60.0) as u64, t % 60.0)
 }
-fn plural(n: usize, what: &str) -> String {
+pub fn plural(n: usize, what: &str) -> String {
     format!("{n} {what}{}", if n == 1 { "" } else { "s" })
-}
-fn less(before: u64, after: u64) -> String {
-    if before == 0 || after == 0 {
-        return String::new();
-    }
-    let p = (after as f64 / before as f64 - 1.0) * 100.0;
-    if p.abs() < 0.5 { String::new() } else { format!("{}{:.0}%", if p < 0.0 { "−" } else { "+" }, if p < 0.0 { p.abs().min(99.0) } else { p }) }
 }
 fn ago(t: u64) -> String {
     match now().saturating_sub(t) {
@@ -42,324 +43,274 @@ fn ago(t: u64) -> String {
     }
 }
 
+/// The title of a page, with the tile of its tool at the right.
+pub fn heading(ui: &mut Ui, p: &mut Pen, name: &str, sub: &str, icon: Icon, colours: usize) {
+    let th = ui.th;
+    let r = p.row(56.0);
+    tile(ui, r.right() - 54.0, r.y + 1.0, 54.0, icon, colours);
+    ui.d.fit(name, r.x, r.y + 17.0, r.w - 74.0, 30.0, 700, th.ink, 1.0);
+    ui.d.fit(sub, r.x, r.y + 45.0, r.w - 74.0, 13.0, 400, th.ink, INK2);
+}
+
 impl App {
     fn layout(&mut self) {
-        let m = 12.0;
-        let sv = self.mo.side.v.clamp(0.0, 1.0);
-        let closed = rect(if self.lights { 98.0 } else { m }, m, 40.0, 40.0);
-        let side = rect(m, m, 224.0, self.h - 2.0 * m);
-        let open = rect(side.right() - 46.0, m, 40.0, 40.0);
-        let title = mix(closed.right() + 14.0, side.right() + 16.0, sv);
-        let acts = rect(self.w - m - 120.0, m, 120.0, 40.0);
-        let tw = if self.w - title > 760.0 { 318.0 } else { 132.0 };
-        let tabs = rect(((title + self.w) / 2.0 - tw / 2.0).min(acts.x - 10.0 - tw), m, tw, 40.0);
-        let pv = self.mo.panel.v;
-        let panel = rect(mix(self.w + 40.0, self.w - m - PANEL_W, pv), 64.0, PANEL_W, self.h - 64.0 - m);
-        let left = mix(20.0, side.right() + 16.0, sv);
-        let right = if matches!(self.view, View::Tool(_)) { self.w - m - PANEL_W - 16.0 } else { self.w - 20.0 };
-        let page = rect(left, 64.0, right - left, self.h - 64.0);
-        let dw = page.w.min(480.0);
-        let dock = rect(page.x + (page.w - dw) / 2.0, mix(self.h + 30.0, self.h - m - 56.0, self.mo.dock.v), dw, 56.0);
-        self.g = Geo { side, side_b: closed.to(open, sv), tabs, acts, panel, dock, page, title };
+        let (w, h) = (self.w, self.h);
+        let dock = mix(h + 20.0, h - 8.0 - DOCK, self.mo.dock.v);
+        self.g = Geo {
+            rail: rect(8.0, 8.0, 70.0, h - 16.0),
+            top: rect(LEFT, 8.0, w - LEFT - 8.0, 46.0),
+            dock: rect(LEFT, dock, w - LEFT - 8.0, DOCK),
+            page: rect(LEFT, 62.0, w - LEFT - 8.0, h - 62.0),
+        };
+    }
+    /// A column in the middle of the page that is not wider than `max`.
+    pub fn column(&mut self, max: f32, sp: f32) -> Pen {
+        let g = self.g.page;
+        let pad = if g.w < 900.0 { 22.0 } else { 36.0 };
+        let w = (g.w - 2.0 * pad).min(max);
+        Pen::new(g.x + (g.w - w) / 2.0, g.y + 24.0 - self.scroll, w, sp)
+    }
+    /// What was drawn until `p` is the whole page; this is how far it scrolls.
+    pub fn finish(&mut self, p: &Pen) {
+        let below = if self.mo.dock.to > 0.5 { DOCK + 30.0 } else { 30.0 };
+        self.most = (p.y + self.scroll + below - self.h).max(0.0);
+        if self.scroll > self.most {
+            self.scroll = self.most;
+            self.relay = true;
+        }
+    }
+    pub fn progress(&self) -> f32 {
+        let Some(b) = &self.batch else { return 0.0 };
+        let part: f32 = self.items.iter().map(|i| &i.state).chain(self.links.iter().map(|l| &l.state)).map(|s| if let State::Busy(p) = s { p.max(0.0) } else { 0.0 }).sum();
+        ((b.done as f32 + part) / b.total.max(1) as f32).clamp(0.0, 1.0)
     }
 
     pub fn compose(&mut self, ui: &mut Ui) {
-        ui.th = Theme::at(self.mo.dark.v.clamp(0.0, 1.0), self.sys_solid);
+        ui.th = Theme::at(self.mo.dark.v.clamp(0.0, 1.0), self.sys_solid, self.set.accent);
         self.layout();
+        (self.card_no, self.menu_at) = (0, None);
         ui.zones.clear();
         ui.d.begin(self.w, self.h);
-        ui.d.boot = 1.0;
         ui.zone(rect(0.0, 0.0, self.w, self.h), Act::Page, "");
-        ui.zone(rect(0.0, 0.0, self.w, 60.0), Act::Bar, "");
-
-        // what the glass bends
-        ui.d.fade = mix(0.0, 1.0, self.mo.page.v.clamp(0.0, 1.0));
         self.draw_glow(ui);
+
+        // the page, whose cards bend the light behind them
+        ui.d.stage();
+        ui.d.fade = self.mo.page.v.clamp(0.0, 1.0);
         match self.view {
             View::Home => self.draw_home(ui),
-            View::Tool(Tool::Download) => self.draw_links(ui),
-            View::Tool(Tool::Qr) => self.draw_qr(ui),
-            View::Tool(_) if self.big.is_some() => self.draw_big(ui),
-            View::Tool(t) => self.draw_grid(ui, t),
+            View::Hub => self.draw_hub(ui),
+            View::Tool(t) => self.draw_tool(ui, t),
             View::History => self.draw_history(ui),
             View::Settings => self.draw_settings(ui),
         }
         ui.d.fade = 1.0;
-        // pictures melt away under the title
+        // it melts away before it reaches the upper edge, and the lower one
         let th = ui.th;
-        ui.d.b(0.0, 0.0, self.w, 30.0, th.bg, 0.94, 0.0);
-        ui.d.fade(0.0, 30.0, self.w, 38.0, th.bg, 0.94, 0.0, true);
+        let a = (self.scroll / 30.0).min(1.0) * 0.9;
+        ui.d.fade(LEFT - 8.0, 0.0, self.w, 54.0, th.bg, a, 0.0, true);
+        let a = ((self.most - self.scroll) / 30.0).clamp(0.0, 1.0) * self.mo.dock.v.clamp(0.0, 1.0) * 0.9;
+        ui.d.fade(LEFT - 8.0, self.h - 80.0, self.w, 80.0, th.bg, 0.0, a, true);
 
+        // the bars, over the page
         ui.d.stage();
-        self.draw_title(ui);
-        self.draw_side(ui);
-        self.draw_tabs(ui);
-        self.draw_acts(ui);
-        if self.mo.panel.v > 0.01 {
-            ui.d.glass(&[Melt { r: self.g.panel, round: 22.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look::default());
-            self.draw_panel(ui);
-        }
+        self.draw_rail(ui);
+        self.draw_top(ui);
         if self.mo.dock.v > 0.01 {
             self.draw_dock(ui);
         }
 
         ui.d.stage();
-        // the drop that runs along the tabs
-        let d = self.mo.tab.d.abs();
-        if d > 0.02 && !matches!(self.view, View::Tool(_)) {
-            let (t, a) = (self.g.tabs, (d * 0.6).min(1.0));
-            let sw = (t.w - 8.0) / 3.0;
-            let r = rect(t.x + 4.0 + self.mo.tab.v * sw, t.y + 1.0, sw, t.h - 2.0).grow(a * 3.0);
-            ui.d.glass(&[Melt { r, round: r.h / 2.0, frost: 0.0, tint: th.clear }], LENS, &th, Look { a, mag: 0.1, ..Default::default() });
-        }
-        self.draw_toast(ui);
         self.draw_drop(ui);
+        self.draw_menu(ui);
+        self.draw_toast(ui);
         self.draw_sheet(ui);
         self.draw_tip(ui);
         ui.d.end();
     }
 
-    /// The colour of the open tool, far behind everything.
+    /// Soft light in the colour the person chose, far behind everything.
     fn draw_glow(&mut self, ui: &mut Ui) {
-        let View::Tool(t) = self.view else { return };
-        let (c, a) = (t.hue(), mix(0.16, 0.24, ui.th.dark));
-        for (x, y, s) in [(-120.0, self.h * 0.5, 460.0), (self.w - 300.0, -80.0, 480.0), (self.w * 0.5, self.h - 110.0, 320.0), (self.w - 260.0, self.h - 300.0, 420.0)] {
-            ui.d.soft(x, y, s, s, c, a, s / 2.0, s * 0.42);
+        let (th, w, h) = (ui.th, self.w, self.h);
+        let k = mix(0.2, 0.3, th.dark);
+        let other = [0.42, 0.3, 0.95];
+        for (x, y, s, c, a) in [(w * 0.9, h * 0.02, 620.0, th.accent, k), (w * 0.3, h * 0.98, 640.0, other, k * 0.7), (w * 0.98, h * 0.86, 460.0, [0.95, 0.4, 0.5], k * 0.45), (w * 0.2, h * 0.1, 440.0, th.accent, k * 0.5)] {
+            ui.d.soft(x - s / 2.0, y - s / 2.0, s, s, c, a, s / 2.0, s * 0.42);
         }
     }
 
-    /* ───────── around ───────── */
+    /* ───────── around the page ───────── */
 
-    fn draw_title(&mut self, ui: &mut Ui) {
+    fn draw_rail(&mut self, ui: &mut Ui) {
         let th = ui.th;
-        let (mut x, mut max) = (self.g.title, self.g.tabs.x - self.g.title - 14.0);
-        if max < 50.0 {
-            return;
+        let g = self.g.rail;
+        ui.d.glass(&[Melt { r: g, round: 22.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look::default());
+        ui.zone(g, Act::Bar, "");
+        let top = if self.lights { 56.0 } else { 20.0 };
+        let logo = rect(RAIL_MID - 19.0, top, 38.0, 38.0);
+        self.draw_logo(ui, logo);
+        ui.zone(logo, Act::Do(Op::Home), concat!("WizLab ", env!("CARGO_PKG_VERSION"), " · by Adzim"));
+        // the line stands before the last two
+        let y = |i: f32| top + 76.0 + i * 47.0 + (i - 3.0).clamp(0.0, 1.0) * 14.0;
+        let on = self.mo.rail.v;
+        ui.d.fill(rect(RAIL_MID - 21.0, y(on) - 20.0, 42.0, 40.0), th.accent, 0.16, 13.0);
+        ui.d.b(RAIL_MID - 13.0, (y(3.0) + y(4.0)) / 2.0, 26.0, 1.0, th.ink, 0.14, 0.0);
+        for (i, (icon, name, op)) in RAIL.into_iter().enumerate() {
+            let r = rect(RAIL_MID - 21.0, y(i as f32) - 20.0, 42.0, 40.0);
+            let act = Act::Do(op);
+            let (hv, k) = ui.feel(act);
+            let near = 1.0 - (on - i as f32).abs().min(1.0);
+            ui.d.fill(r, th.ink, th.f1 * hv * (1.0 - near), 13.0);
+            ui.d.icon_k(icon, RAIL_MID, r.y + 20.0, 21.0, k, blend(th.ink, th.accent, near), mix(mix(0.74, 1.0, hv), 1.0, near));
+            ui.zone(r, act, name);
+            if i == 1 && self.set.watching {
+                ui.d.dot(r.right() - 7.0, r.y + 8.0, 7.0, th.good, 1.0);
+            }
         }
-        let (one, two) = match self.view {
-            View::Home => ("WizLab".to_string(), "Everything stays on this computer".to_string()),
-            View::History => ("History".into(), plural(self.history.len(), "file")),
-            View::Settings => ("Settings".into(), format!("WizLab {}", env!("CARGO_PKG_VERSION"))),
-            View::Tool(t) => (t.name().into(), t.about().1.into()),
+    }
+    fn draw_top(&mut self, ui: &mut Ui) {
+        let th = ui.th;
+        let g = self.g.top;
+        ui.d.glass(&[Melt { r: g, round: 23.0, frost: 1.0, tint: th.plate }], PILL, &th, Look::default());
+        ui.zone(g, Act::Bar, "");
+        let right = g.right() - 24.0;
+        icon_button(ui, right, BAR_MID, Icon::Sliders, 17.0, Act::Do(Op::Settings), 0.85, "Settings");
+        icon_button(ui, right - 36.0, BAR_MID, Icon::Folder, 17.0, Act::Do(Op::OpenFolder), 0.85, "Open the folder for new files");
+        let (mut x, end) = (g.x + 20.0, right - 62.0);
+        let name = match self.view {
+            View::Home => "Overview",
+            View::Hub => "Image Tools",
+            View::Tool(t) => t.name(),
+            View::History => "History",
+            View::Settings => "Settings",
         };
-        if matches!(self.view, View::Tool(_)) {
-            ui.button(rect(x - 8.0, 14.0, 36.0, 36.0), Icon::Left, 18.0, Act::Do(Op::Home), false, 1.0, "All tools");
-            (x, max) = (x + 32.0, max - 32.0);
-        } else if self.logo.is_some() {
-            self.draw_logo(ui, rect(x - 4.0, 11.0, 42.0, 42.0));
-            (x, max) = (x + 44.0, max - 44.0);
+        if matches!(self.view, View::Tool(_)) && self.rail_at() == 2 {
+            icon_button(ui, x + 2.0, BAR_MID, Icon::Left, 16.0, Act::Do(Op::Leave), 1.0, "Back to tools");
+            x += 24.0;
+            let w = ui.d.text.width("Image Tools", 13.0, 500);
+            let r = rect(x, g.y + 8.0, w, 30.0);
+            ui.d.text("Image Tools", x, BAR_MID, 13.0, 500, th.ink, INK2);
+            ui.zone(r, Act::Do(Op::Hub), "");
+            ui.d.icon(Icon::Right, x + w + 12.0, BAR_MID, 11.0, th.ink, INK3);
+            x += w + 24.0;
         }
-        ui.d.fit(&one, x, 24.2, max, 17.0, 700, th.ink, 1.0);
-        ui.d.fit(&two, x, 41.8, max, 12.0, 400, th.ink, INK2);
+        ui.d.fit(name, x, BAR_MID, end - x, 13.0, 600, th.ink, 1.0);
     }
 
-    fn draw_side(&mut self, ui: &mut Ui) {
-        let th = ui.th;
-        let sv = self.mo.side.v.max(0.0);
-        let s1 = sv.min(1.0);
-        let m = Melt { r: self.g.side_b.to(self.g.side, sv), round: mix(20.0, 22.0, sv), frost: mix(0.8, 1.0, s1), tint: std::array::from_fn(|i| mix(th.plate[i], th.panel[i], s1)) };
-        ui.d.glass(&[m], if sv > 0.5 { PANEL } else { PILL }, &th, Look::default());
-        if sv > 0.4 {
-            let r = self.g.side;
-            ui.zone(r, Act::List, "");
-            ui.zone(rect(r.x, r.y, r.w, 44.0), Act::Bar, "");
-            ui.d.fade = smooth(0.55, 0.98, sv);
-            let q = rect(r.x + 10.0, r.y + 52.0, r.w - 20.0, 34.0);
-            let key = (0, Key::Find);
-            let on = self.typing == Some(key);
-            ui.d.fill(q, th.ink, if on { th.f2 } else { th.f1 }, 17.0);
-            ui.d.icon(Icon::Find, q.x + 18.0, q.y + 17.0, 16.0, th.ink, INK2);
-            let mut f = self.fields.remove(&key).unwrap_or_default();
-            let full = !f.text.is_empty();
-            ui.zone(q, Act::Type(0, Key::Find), "");
-            ui.field(&mut f, rect(q.x + 34.0, q.y, q.w - 34.0 - if full { 30.0 } else { 12.0 }, q.h), 13.0, 400, on, "Search tools", 1.0);
-            self.fields.insert(key, f);
-            if full {
-                ui.button(rect(q.right() - 30.0, q.y + 4.0, 26.0, 26.0), Icon::Close, 13.0, Act::Do(Op::ClearFind), false, 0.8, "Clear");
-            }
-            self.draw_list(ui, rect(r.x + 10.0, r.y + 94.0, r.w - 20.0, r.h - 104.0));
-            ui.d.fade = 1.0;
-        }
-        ui.button(self.g.side_b, Icon::Side, 20.0, Act::Do(Op::Side), false, 1.0, "Tools");
-    }
-    fn draw_list(&mut self, ui: &mut Ui, r: Rect) {
-        let th = ui.th;
-        let found = self.found();
-        let all = self.fields.get(&(0, Key::Find)).is_none_or(|f| f.text.trim().is_empty());
-        ui.d.clip(r, 28.0, 0.0);
-        let mut y = r.y - self.scroll[0];
-        let mut groups: Vec<(&str, Vec<Tool>)> = vec![];
-        if all && !self.set.stars.is_empty() {
-            groups.push(("Favourites", self.set.stars.clone()));
-        }
-        groups.extend(GROUPS.iter().map(|g| (g.0, g.1.iter().copied().filter(|t| found.contains(t)).collect())));
-        // a tool that is twice in the list is pressed where it was drawn last
-        for (name, list) in groups.into_iter().filter(|g| !g.1.is_empty()) {
-            ui.d.text(name, r.x + 10.0, y + 17.8, 12.0, 600, th.ink, INK2);
-            y += 30.0;
-            for t in list {
-                let line = rect(r.x, y, r.w, LINE);
-                if line.bottom() > r.y && line.y < r.bottom() {
-                    let act = Act::Do(Op::Open(t));
-                    let (hv, k) = ui.feel(act);
-                    let on = self.view == View::Tool(t);
-                    ui.d.fill(line, th.ink, if on { th.f2 } else { th.f1 * hv }, 10.0);
-                    ui.d.dot(r.x + 14.5, y + 16.0, 9.0 * (1.0 + (1.0 - k) * 5.0), t.hue(), 1.0);
-                    ui.d.fit(t.name(), r.x + 29.0, y + 16.0, r.w - 56.0, 13.0, if on { 600 } else { 400 }, th.ink, 1.0);
-                    seen(ui, line, r, act, "");
-                    if t == Tool::Recipes && self.set.watching {
-                        // it works by itself now
-                        ui.d.dot(r.right() - 14.0, y + 16.0, 7.0, Tool::Crop.hue(), 1.0);
-                    }
-                }
-                y += LINE;
-            }
-        }
-        if found.is_empty() {
-            for s in ["No tool has that name.", "Try “photo” or “video”."] {
-                ui.d.text(s, r.x + 10.0, y + 18.0, 13.0, 400, th.ink, INK2);
-                y += 18.0;
-            }
-        }
-        ui.d.unclip();
-        self.most[0] = (y + self.scroll[0] - r.y + 20.0 - r.h).max(0.0);
-        self.scroll[0] = self.scroll[0].clamp(0.0, self.most[0]);
-    }
-
-    fn draw_tabs(&mut self, ui: &mut Ui) {
-        let th = ui.th;
-        let r = self.g.tabs;
-        ui.d.glass(&[Melt::pill(r, &th)], PILL, &th, Look::default());
-        ui.zone(r, Act::Wall, "");
-        let sw = (r.w - 8.0) / 3.0;
-        let words = sw > 80.0;
-        ui.d.b(r.x + 4.0 + self.mo.tab.v * sw, r.y + 4.0, sw, r.h - 8.0, th.ink, th.pill, 16.0);
-        for (i, (ic, name, op)) in [(Icon::Home, "Tools", Op::Home), (Icon::Clock, "History", Op::History), (Icon::Gear, "Settings", Op::Settings)].into_iter().enumerate() {
-            let b = rect(r.x + 4.0 + i as f32 * sw, r.y, sw, r.h);
-            let (cx, cy) = b.mid();
-            let (hv, k) = ui.feel(Act::Do(op));
-            let a = mix(0.74, 1.0, (1.0 - (self.mo.tab.v - i as f32).abs().min(1.0)).max(hv));
-            if words {
-                let tw = ui.d.text.width(name, 13.0, 600);
-                let x = cx - (tw + 24.0) / 2.0;
-                ui.d.icon_k(ic, x + 9.0, cy, 18.0, k, th.ink, a);
-                ui.d.text(name, x + 24.0, cy, 13.0, 600, th.ink, a);
-            } else {
-                ui.d.icon_k(ic, cx, cy, 19.0, k, th.ink, a);
-            }
-            ui.zone(b, Act::Do(op), if words { "" } else { name });
-        }
-    }
-    fn draw_acts(&mut self, ui: &mut Ui) {
-        let th = ui.th;
-        let r = self.g.acts;
-        ui.d.glass(&[Melt::pill(r, &th)], PILL, &th, Look::default());
-        ui.zone(r, Act::Wall, "");
-        let at = |i: f32| rect(r.right() - 40.0 * (i + 1.0), r.y, 40.0, 40.0);
-        ui.button(at(2.0), Icon::Plus, 20.0, Act::Do(Op::Add), false, 1.0, "Add files");
-        ui.button(at(1.0), Icon::Paste, 19.0, Act::Do(Op::Paste), false, 1.0, "Paste a picture or links");
-        ui.button(at(0.0), Icon::Theme, 20.0, Act::Do(Op::FlipLook), false, 1.0, "Light or dark");
-    }
-
+    /// What goes on at the left, the button that does the work at the right.
     fn draw_dock(&mut self, ui: &mut Ui) {
         let th = ui.th;
-        let r = self.g.dock;
-        ui.d.glass(&[Melt { r, round: 28.0, frost: 0.8, tint: th.plate }], PANEL, &th, Look { sh: 0.9, ..Default::default() });
-        ui.zone(r, Act::Wall, "");
-        let cy = r.y + 28.0;
-        let tool = self.batch.as_ref().map_or(self.tool, |b| b.tool);
-        let busy = self.batch.is_some();
-        let stopping = self.batch.as_ref().is_some_and(|b| b.halt.load(Relaxed));
-        let (count, bytes) = if self.tool == Tool::Download {
-            (self.links.iter().filter(|l| !matches!(l.state, State::Done(..))).count(), 0)
-        } else {
-            (self.shown().count(), self.shown().map(|i| i.bytes).sum::<u64>())
-        };
-        let ready = busy || match self.tool { Tool::Qr => self.qr.is_some(), Tool::Download => count > 0 || self.fields.get(&(0, Key::Links)).is_some_and(|f| !f.text.is_empty()), _ => count > 0 };
-
-        // the white button
-        let act = Act::Do(Op::Run);
-        let (hv, k) = ui.feel(act);
-        let label = if busy { "Stop" } else { tool.about().4 };
-        let w = ui.d.text.width(label, 14.0, 700) + 52.0;
-        let k = mix(1.0, k, 0.4) * (1.0 + 0.02 * hv);
-        let b = rect(r.x + 7.0, cy - 21.0, w, 42.0);
-        let (bx, by) = b.mid();
-        ui.d.b(bx - w * k / 2.0, by - 21.0 * k, w * k, 42.0 * k, th.ink, if ready { 1.0 } else { 0.35 }, 21.0 * k);
-        ui.d.icon_k(if busy { Icon::Stop } else { Icon::Play }, b.x + 22.0, cy, 18.0, k, th.bg, 1.0);
-        ui.d.text(label, b.x + 36.0, cy, 14.0, 700, th.bg, 1.0);
-        ui.zone(b, act, if cfg!(target_os = "macos") { "⌘R" } else { "Ctrl+R" });
-
-        let right = r.right() - 8.0;
-        let at = |i: f32| rect(right - 40.0 * (i + 1.0), cy - 20.0, 40.0, 40.0);
-        let has_list = self.tool != Tool::Qr;
-        if has_list {
-            ui.button(at(0.0), Icon::Bin, 18.0, Act::Do(Op::Clear), false, if count > 0 && !busy { 0.95 } else { 0.35 }, "Clear the list");
-        }
-        let n = has_list as u8 as f32;
-        let where_ = files::name(&self.set.folder);
-        let fw = (ui.d.text.width(&where_, 12.0, 600) + 40.0).min(128.0);
-        let f = rect(right - 40.0 * n - fw - 2.0, cy - 15.0, fw, 30.0);
-        let act = Act::Do(Op::Folder);
-        let (hv, kk) = ui.feel(act);
-        ui.d.fill(f, th.ink, mix(th.f1, th.f2, hv), 15.0);
-        ui.d.icon_k(Icon::Folder, f.x + 16.0, cy, 15.0, kk, th.ink, 0.95);
-        ui.d.fit(&where_, f.x + 28.0, cy, fw - 38.0, 12.0, 600, th.ink, 1.0);
-        ui.zone(f, act, "Where new files go");
-
-        let x = b.right() + 15.0;
-        let max = f.x - x - 10.0;
-        let (one, two, link) = if let Some(b) = &self.batch {
-            (format!("{} of {}", (b.done + 1).min(b.total), b.total), if stopping { "Stopping…".into() } else { format!("{}…", b.tool.name()) }, false)
-        } else if let Some((_, s, p)) = self.over.as_ref().filter(|o| o.0 == self.tool && !o.1.is_empty()) {
-            (s.clone(), if p.is_some() { "Show in folder".to_string() } else { String::new() }, p.is_some())
-        } else if self.tool == Tool::Qr {
-            (if self.qr.is_some() { "Ready".into() } else { "QR code".into() }, if self.qr.is_some() { "PNG, 1200 px".into() } else { "Type on the right".to_string() }, false)
-        } else if self.tool == Tool::Download {
-            (if count == 0 { "No links yet".into() } else { plural(count, "link") }, self.set.how.kind.name().to_string(), false)
-        } else if count == 0 {
-            (if self.tool.takes(false) { "No photos yet" } else { "No videos yet" }.to_string(), "Drop or add some".into(), false)
-        } else {
-            (plural(count, if self.shown().any(|i| !i.video) { if self.shown().any(|i| i.video) { "file" } else { "photo" } } else if self.tool.takes(false) { "photo" } else { "video" }), files::size(bytes), false)
-        };
-        if max > 30.0 {
-            let size = if ui.d.text.width(&one, 17.0, 600) > max { 13.0 } else { 17.0 };
-            ui.d.fit(&one, x, r.y + 21.0, max, size, 600, th.ink, 1.0);
-            let (hv, _) = ui.feel(Act::Do(Op::Reveal));
-            let c = if link { blend(th.ink, tool.hue(), 0.55 * th.dark + 0.1) } else { th.ink };
-            ui.d.fit(&two, x, r.y + 38.0, max, 11.5, if link { 600 } else { 400 }, c, if link { mix(0.9, 1.0, hv) } else { INK2 });
-            if link {
-                ui.zone(rect(x - 6.0, r.y + 8.0, max + 6.0, 40.0), Act::Do(Op::Reveal), "");
-            }
-        }
+        let g = self.g.dock;
+        ui.d.glass(&[Melt { r: g, round: 22.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look { sh: 0.7, ..Default::default() });
+        ui.zone(g, Act::Wall, "");
+        let cy = g.y + DOCK / 2.0;
+        let (x, mut right) = (g.x + 22.0, g.right() - 12.0);
+        let tip = if cfg!(target_os = "macos") { "⌘R" } else { "Ctrl+R" };
         if let Some(b) = &self.batch {
-            // how far everything is, along the lower edge
-            let part: f32 = self.items.iter().map(|i| &i.state).chain(self.links.iter().map(|l| &l.state)).map(|s| if let State::Busy(p) = s { p.max(0.0) } else { 0.0 }).sum();
-            let v = ((b.done as f32 + part) / b.total.max(1) as f32).clamp(0.0, 1.0);
-            let w = r.w - 56.0;
-            ui.d.b(r.x + 28.0, r.bottom() - 5.5, w, 2.5, th.ink, th.f1, 1.2);
-            ui.d.b(r.x + 28.0, r.bottom() - 5.5, w * v, 2.5, tool.hue(), 1.0, 1.2);
+            let stop = b.halt.load(Relaxed);
+            let s = if stop { "Stopping…".to_string() } else { format!("{} · {} of {}", b.tool.name(), (b.done + 1).min(b.total), b.total) };
+            let label = if stop { "Stopping…" } else { "Cancel" };
+            let w = main_w(ui, label);
+            let act = if stop { Act::Wall } else { Act::Do(Op::Run) };
+            main_button(ui, rect(right - w, cy - 19.0, w, 38.0), Icon::Stop, label, act, !stop, "");
+            let v = self.progress();
+            let end = right - w - 20.0;
+            ui.d.fit(&s, x, cy - 8.0, end - x - 50.0, 13.0, 600, th.ink, 1.0);
+            ui.d.num(&format!("{:.0}%", v * 100.0), end, cy - 8.0, 12.0, 500, th.ink, INK2, 1.0);
+            return bar(ui, rect(x, cy + 8.0, end - x, 5.0), v, th.accent, self.now);
         }
+        let View::Tool(t) = self.view else { return };
+        let n = self.shown().count();
+        let waiting = self.links.iter().filter(|l| !matches!(l.state, State::Done(..))).count();
+        let typed = self.fields.get(&(0, Key::Links)).is_some_and(|f| !f.text.trim().is_empty());
+        let over = self.over.clone().filter(|o| o.0 == t && !o.1.is_empty());
+        let path = over.as_ref().and_then(|o| o.2.clone());
+
+        // for one video, the button goes from a preview to the file
+        let one = if t == Tool::Gif && n == 1 { self.big.as_ref() } else { None };
+        let (label, icon, op, ready) = match one {
+            Some(_) if path.is_some() => ("Show GIF".to_string(), Icon::Folder, Op::Reveal, true),
+            Some(b) if b.gif.is_some() => ("Save GIF".into(), Icon::Save, Op::Run, true),
+            Some(b) => (if b.making { "Generating preview…" } else { "Generate GIF preview" }.into(), Icon::Sparkles, Op::PlayGif, !b.making),
+            None => {
+                let s = match t { Tool::Gif if n > 1 => format!("Save {n} GIFs"), Tool::Video if n > 1 => format!("Compress {n} Videos"), Tool::Download if waiting > 1 => format!("Download {waiting} links"), Tool::Download => format!("Download {}", self.set.how.kind.name()), _ => t.about().verb.to_string() };
+                (s, if t == Tool::Recipes { Icon::Play } else { Icon::Save }, Op::Run, match t { Tool::Qr => self.qr.is_some(), Tool::Download => waiting > 0 || typed, _ => n > 0 })
+            }
+        };
+        let w = main_w(ui, &label);
+        main_button(ui, rect(right - w, cy - 19.0, w, 38.0), icon, &label, if ready { Act::Do(op) } else { Act::Wall }, ready, if op == Op::Run { tip } else { "" });
+        right -= w + 10.0;
+        if path.is_some() && op != Op::Reveal {
+            right = soft_right(ui, right, cy, Some(Icon::Folder), "Open Folder", Act::Do(Op::Reveal), SHOW);
+        }
+        if t == Tool::Qr && self.qr.is_some() {
+            right = soft_right(ui, right, cy, Some(Icon::Paste), "Copy", Act::Do(Op::CopyQr), "Copy the picture");
+        }
+        if t == Tool::Download && !self.links.is_empty() {
+            right = soft_right(ui, right, cy, None, "Clear the list", Act::Do(Op::Clear), "");
+        }
+        let bytes: u64 = self.shown().map(|i| i.bytes).sum();
+        let (s, good) = match &over {
+            Some(o) => (o.1.clone(), o.2.is_some()),
+            None if t == Tool::Qr => (self.qr.map_or("Type something to make a code.", |_| "Ready. PNG, 1200 px.").into(), false),
+            None if t == Tool::Download => (if waiting > 0 { format!("{} ready.", plural(waiting, "link")) } else { "Ready when you are.".into() }, false),
+            None if n == 0 => (if t == Tool::Rename { "Choose files to begin." } else { "Choose images to begin." }.into(), false),
+            None => (format!("{} · {}", plural(n, match t { Tool::Gif | Tool::Video => "video", Tool::Rename => "file", _ => "image" }), files::size(bytes)), false),
+        };
+        let x = if good { tick(ui, x + 8.0, cy, 17.0, true, th.good); x + 26.0 } else { x };
+        ui.d.fit(&s, x, cy, right - x - 10.0, 13.0, 500, th.ink, if good { 1.0 } else { INK2 });
+    }
+
+    /// The list of a choice that is open.
+    fn draw_menu(&mut self, ui: &mut Ui) {
+        let Some((st, k)) = self.menu else { return };
+        let Some(m) = self.menu_at.clone() else {
+            // what it belonged to is not on the page any more
+            self.menu = None;
+            return;
+        };
+        let th = ui.th;
+        ui.zone(rect(0.0, 0.0, self.w, self.h), Act::CloseMenu, "");
+        let v = self.mo.menu.v.clamp(0.0, 1.0);
+        let row = 30.0;
+        let w = m.names.iter().map(|n| ui.d.text.width(&n.1, 13.0, 500)).fold(0.0, f32::max).max(m.at.w - 54.0) + 54.0;
+        let h = m.names.len() as f32 * row + 12.0;
+        let y = if m.at.bottom() + h + 14.0 < self.h { m.at.bottom() + 6.0 } else { (m.at.y - h - 6.0).max(8.0) };
+        let r = rect((m.at.right() - w).max(8.0), y + (v - 1.0) * 6.0, w, h);
+        ui.d.glass(&[Melt { r, round: 16.0, frost: 1.0, tint: [th.panel[0], th.panel[1], th.panel[2], 0.8] }], PANEL, &th, Look { a: v, sh: 0.8, ..Default::default() });
+        ui.zone(r, Act::Wall, "");
+        ui.d.fade = v;
+        let on = self.pick_of(st, k);
+        for (i, (id, name)) in m.names.iter().enumerate() {
+            let b = rect(r.x + 6.0, r.y + 6.0 + i as f32 * row, w - 12.0, row);
+            let act = Act::Pick(st, k, *id as u8);
+            let (hv, _) = ui.feel(act);
+            ui.d.fill(b, th.accent, 0.18 * hv, 10.0);
+            if *id == on {
+                ui.d.icon(Icon::Check, b.x + 15.0, b.y + row / 2.0, 14.0, th.accent, 1.0);
+            }
+            ui.d.text(name, b.x + 30.0, b.y + row / 2.0, 13.0, if *id == on { 600 } else { 500 }, th.ink, 1.0);
+            ui.zone(b, act, "");
+        }
+        ui.d.fade = 1.0;
     }
 
     fn draw_toast(&mut self, ui: &mut Ui) {
         let v = self.mo.toast.v;
         let Some(t) = self.toast.as_ref().filter(|_| v > 0.01) else { return };
         let th = ui.th;
-        let bw = t.op.as_ref().map_or(0.0, |o| ui.d.text.width(o.0, 13.0, 600) + 26.0);
-        let max = (self.w - 80.0 - bw).max(120.0);
-        let text = ui.d.short(&t.text, max, 13.0, 500).into_owned();
-        let tw = ui.d.text.width(&text, 13.0, 500);
-        let w = tw + 36.0 + if bw > 0.0 { bw + 4.0 } else { 0.0 };
-        let mid = self.g.page.x + self.g.page.w / 2.0;
-        let r = rect((mid - w / 2.0).min(self.w - w - 8.0).max(8.0), mix(20.0, 64.0, v), w, 40.0);
         let op = t.op;
-        ui.d.glass(&[Melt { r, round: 20.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look { a: v.clamp(0.0, 1.0), ..Default::default() });
+        let bw = op.map_or(0.0, |o| soft_w(ui, false, o.0));
+        let text = ui.d.short(&t.text, (self.w - 120.0 - bw).max(120.0), 13.0, 500).into_owned();
+        let w = ui.d.text.width(&text, 13.0, 500) + 40.0 + if bw > 0.0 { bw + 6.0 } else { 0.0 };
+        let mid = self.g.page.x + self.g.page.w / 2.0;
+        let r = rect((mid - w / 2.0).min(self.w - w - 8.0).max(8.0), mix(24.0, 66.0, v), w, 42.0);
+        ui.d.glass(&[Melt { r, round: 21.0, frost: 1.0, tint: [th.panel[0], th.panel[1], th.panel[2], 0.74] }], PANEL, &th, Look { a: v.clamp(0.0, 1.0), ..Default::default() });
         ui.zone(r, Act::Wall, "");
         ui.d.fade = smooth(0.4, 0.95, v);
-        ui.d.text(&text, r.x + 18.0, r.y + 20.0, 13.0, 500, th.ink, 1.0);
+        ui.d.text(&text, r.x + 20.0, r.y + 21.0, 13.0, 500, th.ink, 1.0);
         if let Some((label, op)) = op {
-            self.chip(ui, rect(r.right() - bw - 6.0, r.y + 6.0, bw, 28.0), label, false, Act::Do(op), r);
+            soft(ui, r.right() - bw - 6.0, r.y + 21.0, bw, None, label, Act::Do(op), "");
         }
         ui.d.fade = 1.0;
     }
@@ -370,15 +321,17 @@ impl App {
             return;
         }
         let th = ui.th;
-        let hue = if matches!(self.view, View::Tool(_)) { self.tool.hue() } else { Tool::Recipes.hue() };
-        ui.d.fade = v;
-        ui.d.ring(6.0, 6.0, self.w - 12.0, self.h - 12.0, hue, 1.0, 18.0, 3.0);
-        ui.d.fill(rect(6.0, 6.0, self.w - 12.0, self.h - 12.0), hue, 0.12, 18.0);
-        ui.d.fade = 1.0;
-        let (w, h) = (240.0, 60.0);
-        let r = rect(self.g.page.x + (self.g.page.w - w) / 2.0, self.h / 2.0 - h / 2.0, w, h);
-        ui.d.glass(&[Melt { r, round: 30.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look { a: v, ..Default::default() });
-        ui.d.text_at(if self.view == View::Tool(Tool::Qr) { "Let go to use as logo" } else { "Let go to add" }, r.x + w / 2.0, r.y + h / 2.0, 16.0, 700, th.ink, v, 0.5);
+        ui.d.ring(3.0, 3.0, self.w - 6.0, self.h - 6.0, th.accent, v, 14.0, 2.5);
+        // the place for files says so itself, when it can be seen
+        if ui.zones.iter().any(|z| z.act == Act::Do(Op::Add) && z.r.h > 80.0 && z.r.y > 20.0 && z.r.bottom() < self.h - 20.0) {
+            return;
+        }
+        let s = match self.view { View::Tool(Tool::Qr) => "Drop to use as the logo", View::Tool(Tool::Download) => "Drop to open in Image Tools", _ => "Drop to add your files" };
+        let w = ui.d.text.width(s, 15.0, 600) + 80.0;
+        let r = rect(self.g.page.x + (self.g.page.w - w) / 2.0, self.h / 2.0 - 29.0, w, 58.0);
+        ui.d.glass(&[Melt { r, round: 29.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look { a: v, ..Default::default() });
+        ui.d.icon(Icon::Inbox, r.x + 30.0, r.y + 29.0, 21.0, th.accent, v);
+        ui.d.text(s, r.x + 50.0, r.y + 29.0, 15.0, 600, th.ink, v);
     }
     fn draw_sheet(&mut self, ui: &mut Ui) {
         let v = self.mo.sheet.v;
@@ -405,7 +358,7 @@ impl App {
             let (hv, k) = ui.feel(act);
             let k = mix(1.0, k, 0.3);
             let c = rect(b.x + b.w * (1.0 - k) / 2.0, b.y + b.h * (1.0 - k) / 2.0, b.w * k, b.h * k);
-            let (bg, ink, a) = if i == 0 { (th.ink, th.ink, mix(th.f1, th.f2, hv)) } else if danger { (REC, WHITE, 1.0) } else { (th.ink, th.bg, 1.0) };
+            let (bg, ink, a) = if i == 0 { (th.ink, th.ink, mix(th.f1, th.f2, hv)) } else if danger { (REC, WHITE, 1.0) } else { (th.accent, th.on, 1.0) };
             ui.d.fill(c, bg, a, 20.0);
             ui.d.text_at(label, b.x + bw / 2.0, b.y + 20.0, 14.0, 600, ink, 1.0, 0.5);
             ui.zone(b, act, "");
@@ -418,10 +371,13 @@ impl App {
         }
         let Some((r, tip)) = ui.zone_at(ui.at.0, ui.at.1).map(|z| (z.r, z.tip)).filter(|z| !z.1.is_empty()) else { return };
         let th = ui.th;
-        let w = ui.d.text.width(tip, 12.0, 500) + 22.0;
-        let x = (r.x + r.w / 2.0 - w / 2.0).clamp(8.0, (self.w - w - 8.0).max(8.0));
-        let y = if r.bottom() + 40.0 < self.h { r.bottom() + 8.0 } else { r.y - 36.0 };
-        ui.d.glass(&[Melt { r: rect(x, y, w, 28.0), round: 14.0, frost: 1.0, tint: th.panel }], CAP, &th, Look::default());
+        let w = ui.d.text.width(tip, 12.0, 500) + 24.0;
+        let (x, y) = if r.right() < LEFT {
+            (LEFT - 2.0, r.y + r.h / 2.0 - 14.0)
+        } else {
+            ((r.x + r.w / 2.0 - w / 2.0).clamp(8.0, (self.w - w - 8.0).max(8.0)), if r.bottom() + 40.0 < self.h { r.bottom() + 8.0 } else { r.y - 36.0 })
+        };
+        ui.d.glass(&[Melt { r: rect(x, y, w, 28.0), round: 14.0, frost: 1.0, tint: [th.panel[0], th.panel[1], th.panel[2], 0.78] }], CAP, &th, Look::default());
         ui.d.text_at(tip, x + w / 2.0, y + 14.0, 12.0, 500, th.ink, 1.0, 0.5);
     }
 
@@ -434,613 +390,291 @@ impl App {
         ui.d.photo(l.id, rect(r.x + m, r.y + m, r.w - 2.0 * m, r.h - 2.0 * m), [0.0, 0.0, 1.0, 1.0], 0.0, 1.0);
     }
 
-    /* ───────── all tools ───────── */
+    /* ───────── overview ───────── */
 
     fn draw_home(&mut self, ui: &mut Ui) {
+        let mut p = self.column(1020.0, 26.0);
         let th = ui.th;
-        let g = self.g.page;
-        let top = 76.0;
-        let tools: Vec<Tool> = self.set.stars.iter().copied().chain(Tool::all().filter(|t| !self.set.stars.contains(t))).collect();
-        let pitch = ((self.h - top - 18.0) / tools.len() as f32).clamp(LANE, 72.0);
-        for (i, t) in tools.iter().enumerate() {
-            let y = top + i as f32 * pitch - self.scroll[1];
-            if y > self.h || y + pitch < 0.0 {
-                continue;
-            }
-            let (name, about, icon, hue, _) = t.about();
-            let act = Act::Do(Op::Open(*t));
-            let (hv, k) = ui.feel(act);
-            let (line, h) = (rect(0.0, y, self.w, pitch), pitch - 2.0);
-            ui.d.fill(rect(0.0, y, self.w, h), hue, mix(0.07, 0.09, th.dark), 0.0);
-            // every lane is cut somewhere else, like clips in a song
-            let seed = (i as u32).wrapping_mul(2_654_435_761) >> 8;
-            let words = ui.d.text.width(about, 12.0, 500);
-            let cut = (g.x + g.w * (0.62 + (seed % 100) as f32 / 100.0 * 0.22)).max(g.x + 58.0 + words + 18.0);
-            let gap = if i % 3 == 1 { g.w * 0.07 } else { 0.0 };
-            let c = blend(hue, WHITE, 0.16 * hv);
-            let ink = deep(hue);
-            ui.d.b(-30.0, y, cut + 30.0, h, c, 1.0, 9.0);
-            ui.d.b(cut + 2.0 + gap, y, self.w + 40.0 - cut - gap, h, c, 1.0, 9.0);
-            let from = g.x + 62.0 + words.max(200.0) + 26.0;
-            self.notes(ui, *t, from, y, h, cut + 2.0 + gap, cut - 8.0, ink);
-            let (cx, cy) = (g.x + 28.0, y + h / 2.0);
-            ui.d.dot(cx, cy, 36.0 * mix(1.0, k, 0.6) * (1.0 + 0.05 * hv), ink, 0.94);
-            ui.d.icon_k(icon, cx, cy, 20.0, k, c, 1.0);
-            ui.d.text(name, g.x + 58.0, cy - 8.5, 15.5, 700, ink, 1.0);
-            ui.d.fit(about, g.x + 58.0, cy + 10.5, g.w - 100.0, 12.0, 500, ink, 0.92);
-            ui.zone(line, act, "");
-            let star = rect(self.w - 54.0, cy - 18.0, 36.0, 36.0);
-            let on = self.set.stars.contains(t);
-            let (hs, ks) = ui.feel(Act::Do(Op::Star(*t)));
-            if on || hv > 0.01 || hs > 0.01 {
-                ui.d.dot(star.x + 18.0, cy, 32.0, c, 1.0);
-                ui.d.icon_k(if on { Icon::Starred } else { Icon::Star }, star.x + 18.0, cy, 18.0, ks, ink, if on { 1.0 } else { hv.max(hs) });
-            }
-            ui.zone(star, Act::Do(Op::Star(*t)), if on { "Take off the favourites" } else { "Favourite" });
+        let r = p.row(58.0);
+        ui.d.fit("What are we making today?", r.x, r.y + 16.0, r.w, 28.0, 700, th.ink, 1.0);
+        ui.d.fit("Drop a file. Choose a tool. Get it done.", r.x, r.y + 45.0, r.w, 14.0, 400, th.ink, INK2);
+        self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| a.drop_area(ui, p, "Drop your files here", "Images · Videos", Icon::Inbox, "Choose files"));
+
+        let r = p.row(148.0);
+        let w = (r.w - 32.0) / 3.0;
+        for (i, (name, what, icon, colours)) in [("Recipes", "Several steps in one go", Icon::Recipe, 1), ("Image Tools", "Convert, compress, resize & more", Icon::Photos, 4), ("Media Downloader", "Videos and sound from links", Icon::DownCircle, 3)].into_iter().enumerate() {
+            let act = Act::Do(Op::Card(i as u8));
+            let (hv, _) = ui.feel(act);
+            let c = rect(r.x + i as f32 * (w + 16.0), r.y - 2.0 * hv, w, r.h);
+            pane(ui, c, 20.0);
+            ui.d.ring(c.x, c.y, c.w, c.h, th.accent, 0.5 * hv, 20.0, 1.2);
+            tile(ui, c.x + 20.0, c.y + 20.0, 46.0, icon, colours);
+            ui.d.icon(Icon::Arrow, c.right() - 28.0, c.y + 42.0, 16.0, th.ink, mix(0.4, 1.0, hv));
+            ui.d.fit(name, c.x + 20.0, c.y + 92.0, w - 36.0, 15.0, 600, th.ink, 1.0);
+            ui.d.fit(what, c.x + 20.0, c.y + 114.0, w - 36.0, 12.0, 400, th.ink, INK2);
+            ui.zone(c, act, "");
         }
-        self.most[1] = (top + tools.len() as f32 * pitch + 16.0 - self.h).max(0.0);
-        self.scroll[1] = self.scroll[1].clamp(0.0, self.most[1]);
-    }
-    /// The little marks inside a lane; every tool has its own.
-    #[allow(clippy::too_many_arguments)]
-    fn notes(&self, ui: &mut Ui, t: Tool, from: f32, y: f32, h: f32, next: f32, end: f32, ink: Rgb) {
-        let mut s = (t as u32 + 3).wrapping_mul(0x9e37_79b9);
-        let mut r = || {
-            s ^= s << 13;
-            s ^= s >> 17;
-            s ^= s << 5;
-            (s >> 8) as f32 / 16_777_216.0
-        };
-        let a = 0.62;
-        let mut x = from;
-        while x < self.w + 20.0 {
-            let (v, u) = (r(), r());
-            let hidden = x > end - 20.0 && x < next + 8.0;
-            let mid = y + h / 2.0;
-            let step = match t as u32 % 4 {
-                // bars of sound
-                0 => {
-                    let tall = h * (0.16 + 0.5 * v);
-                    if !hidden { ui.d.b(x, mid - tall / 2.0, 2.6, tall, ink, a, 1.3) }
-                    6.0
-                }
-                // long notes
-                1 => {
-                    let w = 16.0 + 46.0 * u;
-                    if !hidden && x + w < end || x > next { ui.d.b(x, y + 11.0 + (v * 5.0).floor() * (h - 24.0) / 4.0, w, 2.6, ink, a, 1.3) }
-                    w + 5.0
-                }
-                // drums
-                2 => {
-                    for k in 0..3 {
-                        if (v * 8.0) as u32 >> k & 1 == 1 && !hidden { ui.d.b(x, y + 11.0 + k as f32 * (h - 28.0) / 2.0, 3.0, 9.0, ink, a, 1.5) }
-                    }
-                    11.0
-                }
-                // dots
-                _ => {
-                    for k in 0..4 {
-                        if (v * 16.0) as u32 >> k & 1 == 1 && !hidden { ui.d.dot(x, y + 12.0 + k as f32 * (h - 24.0) / 3.0, 3.6, ink, a) }
-                    }
-                    9.0
-                }
-            };
-            x += step;
-        }
-    }
 
-    /* ───────── pictures ───────── */
-
-    /// An empty list says what goes into it.
-    fn draw_empty(&mut self, ui: &mut Ui, t: Tool) {
-        let th = ui.th;
-        let g = self.g.page;
-        let r = rect(g.x, 76.0, g.w, (self.h - 76.0 - 84.0).max(160.0));
-        let act = Act::Do(Op::Add);
-        let (hv, k) = ui.feel(act);
-        let hue = t.hue();
-        ui.d.fill(r, hue, mix(0.1, 0.15, hv), 20.0);
-        ui.d.ring(r.x, r.y, r.w, r.h, hue, mix(0.35, 0.8, hv), 20.0, 1.5);
-        let (cx, cy) = r.mid();
-        ui.d.dot(cx, cy - 46.0, 76.0 * k, hue, 1.0);
-        ui.d.icon_k(t.about().2, cx, cy - 46.0, 38.0, k, deep(hue), 1.0);
-        let what = if t == Tool::Rename { "files" } else if t.takes(false) { "photos" } else { "videos" };
-        ui.d.text_at(&format!("Drop {what} here"), cx, cy + 20.0, 20.0, 700, th.ink, 1.0, 0.5);
-        ui.d.text_at(if r.w > 380.0 { "Or click to choose them. Folders work too. The originals are never changed." } else { "Or click to choose them." }, cx, cy + 46.0, 13.0, 400, th.ink, INK2, 0.5);
-        ui.zone(r, act, "");
-        self.most[1] = 0.0;
-    }
-
-    fn draw_grid(&mut self, ui: &mut Ui, t: Tool) {
-        if self.shown().count() == 0 {
-            return self.draw_empty(ui, t);
-        }
-        let th = ui.th;
-        let g = self.g.page;
-        let n = ((g.w + 12.0) / 186.0).floor().max(1.0);
-        let w = (g.w + 12.0) / n - 12.0;
-        let (ph, h) = (w * 0.74, w * 0.74 + 50.0);
-        let top = 76.0;
-        let names = if t == Tool::Rename { Some(self.rec().out.clone()) } else { None };
-        let (scroll, hue, now) = (self.scroll[1], t.hue(), self.now);
-        let mut i = 0usize;
-        let mut acts = vec![];
-        for it in self.items.iter().filter(|i| t.takes(i.video)) {
-            let (x, y) = (g.x + (i as f32 % n) * (w + 12.0), top + (i as f32 / n).floor() * (h + 10.0) - scroll);
-            i += 1;
-            if y > self.h || y + h < 0.0 {
-                continue;
-            }
-            let r = rect(x, y, w, h);
-            let act = Act::Do(Op::Choose(it.id));
-            let (hv, k) = ui.feel(act);
-            let pic = rect(x, y, w, ph).grow((k - 1.0) * 12.0);
-            ui.d.fill(pic, th.ink, mix(0.055, 0.1, hv), 14.0);
-            let shape = if t.is_recipe() { it.seen.or(it.tex) } else { it.tex };
-            match shape {
-                Some(tex) => {
-                    let p = inside(pic.grow(-8.0), tex.w as f32, tex.h as f32);
-                    ui.d.photo(tex.id, p, [0.0, 0.0, 1.0, 1.0], 6.0, 1.0);
-                    if t == Tool::Split {
-                        self.cuts(ui, it, p);
-                    }
+        if !self.recent.is_empty() {
+            let list: Vec<(String, String, bool)> = self.recent.iter().map(|f| (files::name(f), f.parent().map_or(String::new(), files::name), files::is_video(f))).collect();
+            self.card(ui, &mut p, 20.0, 2.0, |_, ui, p| {
+                title(ui, p, "Recent files");
+                p.near(10.0);
+                for (i, (name, folder, video)) in list.iter().enumerate() {
+                    let r = p.row(38.0);
+                    let act = Act::Do(Op::Recent(i as u8));
+                    let (hv, _) = ui.feel(act);
+                    ui.d.fill(rect(r.x - 8.0, r.y, r.w + 16.0, r.h), th.ink, th.f1 * hv, 11.0);
+                    ui.d.icon(if *video { Icon::Film } else { Icon::Photo }, r.x + 11.0, r.y + 19.0, 18.0, th.accent, 1.0);
+                    let w = ui.d.text.width(folder, 11.5, 400).min(r.w * 0.3);
+                    ui.d.fit(name, r.x + 32.0, r.y + 19.0, r.w - w - 50.0, 13.0, 500, th.ink, 1.0);
+                    ui.d.fit(folder, r.right() - w, r.y + 19.0, w, 11.5, 400, th.ink, INK2);
+                    ui.zone(rect(r.x - 8.0, r.y, r.w + 16.0, r.h), act, "");
                 }
-                None if it.bad.is_some() => ui.d.icon(Icon::Warn, x + w / 2.0, y + ph / 2.0, 30.0, th.ink, 0.5),
-                None => {
-                    let a = (now * 1.1 % 1.0) as f32;
-                    ui.d.arc(x + w / 2.0, y + ph / 2.0, 11.0, 2.6, th.ink, 0.5, a, a + 0.7);
-                }
-            }
-            if it.video && let Some(v) = &it.clip {
-                let s = clock(v.secs);
-                let tw = ui.d.text.width(&s, 11.0, 600) + 14.0;
-                ui.d.b(x + w - tw - 8.0, y + ph - 27.0, tw, 19.0, BLACK, 0.62, 9.5);
-                ui.d.num(&s, x + w - 15.0, y + ph - 17.5, 11.0, 600, WHITE, 1.0, 1.0);
-            }
-
-            // two lines: the name, and what became of it
-            let ty = y + ph + 15.0;
-            let name = names.as_ref().map_or(files::name(&it.path), |o| {
-                let e = it.path.extension().map_or(String::new(), |e| format!(".{}", e.to_string_lossy()));
-                wizlab_engine::recipe::rename(&o.names, &it.path, i as u32 - 1 + o.first, it.w, it.h) + &e
             });
-            ui.d.fit(&name, x + 4.0, ty, w - 8.0, 12.5, 600, th.ink, 1.0);
-            let bad = it.bad.as_ref().or(if let State::Failed(e) = &it.state { Some(e) } else { None });
-            let line = match (&it.state, bad) {
-                (_, Some(e)) => e.clone(),
-                (State::Waiting, _) => "Waiting".into(),
-                (State::Busy(p), _) => if *p >= 0.0 { format!("{:.0}%", p * 100.0) } else { "Working…".into() },
-                (State::Done(note, after), _) => if t == Tool::Private || t == Tool::Split || t == Tool::Rename { note.clone() } else { format!("{}  {}", files::size(*after), less(it.bytes, *after)) },
-                _ if t == Tool::Private => it.found.as_ref().map_or("Looking…".into(), |f| f.words()),
-                _ if t == Tool::Rename => files::name(&it.path),
-                _ if it.w > 0 => format!("{} × {}  {}", it.w, it.h, files::size(it.bytes)),
-                _ => files::size(it.bytes),
-            };
-            let (c, a) = if bad.is_some() { (REC, 1.0) } else { (th.ink, INK2) };
-            ui.d.fit(&line, x + 4.0, ty + 17.5, w - 8.0, 11.5, 400, c, a);
-
-            match &it.state {
-                State::Done(..) => {
-                    ui.d.dot(x + 20.0, y + 20.0, 24.0, hue, 1.0);
-                    ui.d.icon(Icon::Check, x + 20.0, y + 20.0, 15.0, deep(hue), 1.0);
-                }
-                State::Busy(p) => {
-                    ui.d.dot(x + 20.0, y + 20.0, 26.0, BLACK, 0.55);
-                    let (a, b) = if *p >= 0.0 { (0.0, *p) } else { let a = (now * 1.1 % 1.0) as f32; (a, a + 0.7) };
-                    ui.d.arc(x + 20.0, y + 20.0, 9.0, 2.6, WHITE, 1.0, a, b);
-                }
-                _ => {}
-            }
-            acts.push((r, act));
-            if matches!(it.state, State::Busy(_) | State::Waiting) {
-                continue;
-            }
-            let c = rect(x + w - 34.0, y + 6.0, 28.0, 28.0);
-            let drop = Act::Do(Op::Remove(it.id));
-            let (hc, kc) = ui.feel(drop);
-            let a = hv.max(hc);
-            ui.d.dot(c.x + 14.0, c.y + 14.0, 24.0 * kc, BLACK, 0.62 * a);
-            ui.d.icon_k(Icon::Close, c.x + 14.0, c.y + 14.0, 13.0, kc, WHITE, a);
-            acts.push((c, drop));
-            if !it.out.is_empty() {
-                let c = rect(x + w - 64.0, y + 6.0, 28.0, 28.0);
-                let show = Act::Do(Op::Show(it.id));
-                let (hc, kc) = ui.feel(show);
-                let a = a.max(hc);
-                ui.d.dot(c.x + 14.0, c.y + 14.0, 24.0 * kc, BLACK, 0.62 * a);
-                ui.d.icon_k(Icon::Folder, c.x + 14.0, c.y + 14.0, 14.0, kc, WHITE, a);
-                acts.push((c, show));
-            }
         }
-        for (r, a) in acts {
-            ui.zone(r, a, if matches!(a, Act::Do(Op::Show(_))) { "Show in folder" } else { "" });
-        }
-        let rows = (i as f32 / n).ceil();
-        self.most[1] = (top + rows * (h + 10.0) + 84.0 - self.h).max(0.0);
-        self.scroll[1] = self.scroll[1].clamp(0.0, self.most[1]);
-    }
-    /// Lines where a picture will be cut apart.
-    fn cuts(&self, ui: &mut Ui, it: &Item, p: Rect) {
-        let (at, tile) = crate::work::slices(&self.set).plan(it.w.max(1));
-        let k = p.w / it.w.max(1) as f32;
-        for x in at.iter().skip(1) {
-            let x = p.x + *x as f32 * k;
-            if x < p.right() {
-                ui.d.b(x - 1.5, p.y, 3.0, p.h, BLACK, 0.35, 0.0);
-                ui.d.b(x - 0.75, p.y, 1.5, p.h, WHITE, 1.0, 0.0);
-            }
-        }
-        // the sides that fall away
-        if !self.set.split.3 && let (Some(a), Some(b)) = (at.first(), at.last()) {
-            ui.d.b(p.x, p.y, *a as f32 * k, p.h, BLACK, 0.6, 0.0);
-            let end = p.x + (*b as f32 + tile as f32) * k;
-            ui.d.b(end, p.y, (p.right() - end).max(0.0), p.h, BLACK, 0.6, 0.0);
-        }
+        signed(ui, &mut p, Icon::Lock, &format!("Your files stay on {HERE}."));
+        self.finish(&p);
     }
 
-    /* ───────── one picture or video, large ───────── */
+    /* ───────── image tools ───────── */
 
-    fn draw_big(&mut self, ui: &mut Ui) {
+    fn draw_hub(&mut self, ui: &mut Ui) {
         let th = ui.th;
-        let g = self.g.page;
-        let b = self.big.as_ref().unwrap();
-        let id = b.id;
-        let Some(k) = self.items.iter().position(|i| i.id == id) else { return };
-        let (video, many) = (self.items[k].video, self.shown().count() > 1);
-        let name = files::name(&self.items[k].path);
-        let y = 76.0;
-        ui.button(rect(g.x, y, 32.0, 32.0), if many { Icon::Grid } else { Icon::Close }, 17.0, Act::Do(if many { Op::Back } else { Op::Remove(id) }), true, 1.0, if many { "All of them" } else { "Remove" });
-        let mut right = g.right();
-        if many {
-            ui.button(rect(right - 32.0, y, 32.0, 32.0), Icon::Right, 17.0, Act::Do(Op::Next(true)), true, 1.0, "Next");
-            ui.button(rect(right - 68.0, y, 32.0, 32.0), Icon::Left, 17.0, Act::Do(Op::Next(false)), true, 1.0, "Previous");
-            right -= 78.0;
-        }
-        ui.d.fit(&name, g.x + 42.0, y + 16.0, right - g.x - 46.0, 14.0, 600, th.ink, 1.0);
-        let strip = if video { 86.0 } else { 0.0 };
-        let room = rect(g.x, y + 42.0, g.w, (self.h - y - 42.0 - 82.0 - strip).max(60.0));
-        ui.d.fill(room, th.ink, 0.055, 16.0);
-        let b = self.big.as_ref().unwrap();
-        let it = &self.items[k];
-        let full = [0.0, 0.0, 1.0, 1.0];
-        let area = room.grow(-10.0);
-
-        if video {
-            let t = b.gif.as_ref().map(|g| g.tex).or(b.before).or(it.tex);
-            if let Some(t) = t {
-                ui.d.photo(t.id, inside(area, t.w as f32, t.h as f32), full, 8.0, 1.0);
-            }
-            if b.making {
-                self.spinner(ui, room);
-            }
-            let Some(v) = it.clip.clone() else { return };
-            let (from, to) = it.cut;
-            let to = if self.tool == Tool::Gif { to.min(from + LONGEST) } else { to };
-            let head = b.head;
-            let strip: Vec<Option<Tex>> = b.strip.clone();
-            let r = rect(g.x + 14.0, room.bottom() + 12.0, g.w - 28.0, 50.0);
-            ui.zone(r, Act::TrimAll, "");
-            let each = r.w / strip.len() as f32;
-            ui.d.fill(r, th.ink, 0.12, 8.0);
-            for (i, t) in strip.iter().enumerate() {
-                if let Some(t) = t {
-                    // every cell is filled; what sticks out is left away
-                    let (ca, ta) = (each / r.h, t.w as f32 / t.h.max(1) as f32);
-                    let uv = if ta > ca { let w = ca / ta; [(1.0 - w) / 2.0, 0.0, (1.0 + w) / 2.0, 1.0] } else { let h = ta / ca; [0.0, (1.0 - h) / 2.0, 1.0, (1.0 + h) / 2.0] };
-                    ui.d.photo(t.id, rect(r.x + i as f32 * each, r.y, each + 0.5, r.h), uv, 0.0, 1.0);
-                }
-            }
-            let x = |t: f64| r.x + (t / v.secs) as f32 * r.w;
-            let (a, z) = (x(from), x(to));
-            ui.d.b(r.x, r.y, a - r.x, r.h, th.bg, 0.72, 0.0);
-            ui.d.b(z, r.y, r.right() - z, r.h, th.bg, 0.72, 0.0);
-            let hue = self.tool.hue();
-            ui.d.ring(a - 1.0, r.y - 2.0, z - a + 2.0, r.h + 4.0, hue, 1.0, 6.0, 3.0);
-            ui.d.b(x(head) - 1.0, r.y - 4.0, 2.0, r.h + 8.0, WHITE, 1.0, 1.0);
-            for (at, act, left) in [(a, Act::TrimFrom, true), (z, Act::TrimTo, false)] {
-                let (hv, _) = ui.feel(act);
-                let h = rect(if left { at - 13.0 } else { at }, r.y - 2.0, 13.0, r.h + 4.0);
-                ui.d.fill(h, blend(hue, WHITE, 0.3 * hv), 1.0, 5.0);
-                ui.d.b(h.x + 5.5, h.y + 18.0, 2.0, h.h - 36.0, deep(hue), 1.0, 1.0);
-                ui.zone(h.grow(6.0), act, "");
-            }
-            let ty = r.bottom() + 13.0;
-            ui.d.num(&clock(from), r.x, ty, 12.0, 600, th.ink, 1.0, 0.0);
-            ui.d.num(&format!("{:.1} s of {:.1} s", to - from, v.secs), r.x + r.w / 2.0, ty, 12.0, 600, th.ink, 1.0, 0.5);
-            ui.d.num(&clock(to), r.right(), ty, 12.0, 600, th.ink, 1.0, 1.0);
-            return;
+        let mut p = self.column(1120.0, 22.0);
+        heading(ui, &mut p, "Image Tools", "Convert, compress, resize — or turn your favourite moment into a GIF.", Icon::Photos, 4);
+        let any = !self.items.is_empty();
+        steps(ui, &mut p, any as usize, ["Add files", "Choose a tool", "Save your result"]);
+        if !any {
+            self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| a.drop_area(ui, p, "Drop images or a video here", "Images for your tools · A video opens Video to GIF", Icon::PhotoPlus, "Choose files"));
+        } else {
+            self.card(ui, &mut p, 18.0, 14.0, |a, ui, p| {
+                let n = a.items.len();
+                let it = a.big.as_ref().and_then(|b| a.items.iter().find(|i| i.id == b.id)).or(a.items.first()).map(|i| (i.id, files::name(&i.path), i.w, i.h, i.bytes, i.tex, i.bad.clone()));
+                let Some((id, name, w, h, bytes, tex, bad)) = it else { return };
+                let r = p.row(34.0);
+                icon_button(ui, r.right() - 15.0, r.y + 17.0, Icon::Close, 14.0, if n > 1 { Act::Do(Op::Clear) } else { Act::Do(Op::Remove(id)) }, 0.8, if n > 1 { "Remove all" } else { "Remove" });
+                icon_button(ui, r.right() - 49.0, r.y + 17.0, Icon::Plus, 17.0, Act::Do(Op::Add), 0.9, "Add more files");
+                ui.d.fit(&name, r.x, r.y + 8.0, r.w - 80.0, 14.0, 600, th.ink, 1.0);
+                let s = if w > 0 { format!("{w} × {h} · {}", files::size(bytes)) } else { files::size(bytes) };
+                ui.d.text(&if n > 1 { format!("{s} · {n} files selected") } else { s }, r.x, r.y + 26.0, 11.5, 400, th.ink, INK2);
+                let r = p.row(230.0);
+                let big = a.big.as_ref().filter(|b| b.id == id).and_then(|b| b.before).or(tex);
+                crate::tools::frame(ui, r, big, bad.as_deref(), a.now);
+                a.pills(ui, p);
+            });
         }
 
-        let before = b.before.or(it.tex);
-        let after = b.after.or(it.seen).filter(|_| self.tool.is_recipe());
-        let (real, bad, split, making, bytes) = (b.real.filter(|_| self.tool.is_recipe()), b.bad.clone().or(it.bad.clone()), b.split, b.making, it.bytes);
-        let (w, h) = (it.w, it.h);
-        let first = format!("{w} × {h}   {}", files::size(bytes));
-        match (before, after) {
-            (Some(x), Some(z)) if ((x.w as f32 / x.h as f32) / (z.w as f32 / z.h as f32) - 1.0).abs() < 0.015 => {
-                // the same shape: one line between what was and what will be
-                let p = inside(area, x.w as f32, x.h as f32);
-                ui.d.photo(x.id, p, full, 8.0, 1.0);
-                let at = p.x + p.w * split;
-                ui.d.clip(rect(at, p.y, p.right() - at, p.h), 0.0, 0.0);
-                ui.d.b(p.x, p.y, p.w, p.h, th.bg, 1.0, 8.0);
-                ui.d.photo(z.id, p, full, 8.0, 1.0);
-                ui.d.unclip();
-                let act = Act::Compare;
-                let (hv, _) = ui.feel(act);
-                ui.d.b(at - 2.0, p.y, 4.0, p.h, BLACK, 0.25, 0.0);
-                ui.d.b(at - 1.0, p.y, 2.0, p.h, WHITE, 1.0, 0.0);
-                let (cy, s) = (p.y + p.h / 2.0, 34.0 + 4.0 * hv);
-                ui.d.soft(at - s / 2.0, cy - s / 2.0 + 2.0, s, s, BLACK, 0.4, s / 2.0, 8.0);
-                ui.d.dot(at, cy, s, WHITE, 1.0);
-                ui.d.icon(Icon::Left, at - 7.0, cy, 14.0, BLACK, 0.8);
-                ui.d.icon(Icon::Right, at + 7.0, cy, 14.0, BLACK, 0.8);
-                ui.zone(p, act, "");
-                self.label(ui, rect(p.x, p.y, p.w, p.h), &format!("Before   {first}"), false);
-            }
-            (_, Some(z)) => {
-                let p = inside(area, z.w as f32, z.h as f32);
-                ui.d.photo(z.id, p, full, 8.0, 1.0);
-            }
-            (Some(x), None) => {
-                let p = inside(area, x.w as f32, x.h as f32);
-                ui.d.photo(x.id, p, full, 8.0, 1.0);
-                if self.tool == Tool::Split {
-                    self.cuts(ui, &self.items[k], p);
-                }
-                self.label(ui, area, &first, false);
-            }
-            _ => self.spinner(ui, room),
+        let r = p.row(36.0);
+        let chip_w = soft_w(ui, true, "Favorites");
+        chip(ui, rect(r.right() - chip_w, r.y + 3.0, chip_w, 30.0), Some(if self.stars_only { Icon::Starred } else { Icon::Star }), "Favorites", Act::Do(Op::Stars), "Only the tools with a star", self.stars_only);
+        self.search(ui, rect(r.x, r.y, (r.w - chip_w - 12.0).min(420.0), 36.0), Key::Find, "Find a tool…");
+
+        let found = self.found();
+        let r = p.row(20.0);
+        ui.d.text(if any { "Choose your next step" } else { "Choose a tool" }, r.x, r.y + 10.0, 15.0, 600, th.ink, 1.0);
+        ui.d.num(&plural(found.len(), "tool"), r.right(), r.y + 10.0, 12.0, 400, th.ink, INK2, 1.0);
+        p.near(14.0);
+        let cols = ((p.w + 14.0) / 194.0).floor().max(2.0);
+        let (w, h) = ((p.w + 14.0) / cols - 14.0, 138.0);
+        let all = p.row(((found.len() as f32 / cols).ceil() * (h + 14.0) - 14.0).max(60.0));
+        for (i, t) in found.iter().enumerate() {
+            let act = Act::Do(Op::Open(*t));
+            let star = Act::Do(Op::Star(*t));
+            let (hv, k) = ui.feel(act);
+            let hs = ui.feel(star).0;
+            let hv = hv.max(hs);
+            let c = rect(all.x + (i as f32 % cols) * (w + 14.0), all.y + (i as f32 / cols).floor() * (h + 14.0) - 2.0 * hv, w, h);
+            pane(ui, c, 18.0);
+            ui.d.ring(c.x, c.y, w, h, th.accent, 0.55 * hv, 18.0, 1.2);
+            let a = t.about();
+            let s = 54.0 * mix(1.0, k, 0.5);
+            tile(ui, c.x + (w - s) / 2.0, c.y + 24.0 + (54.0 - s) / 2.0, s, a.icon, a.tile);
+            let name = ui.d.short(a.name, w - 16.0, 13.0, 600).into_owned();
+            ui.d.text_at(&name, c.x + w / 2.0, c.y + 104.0, 13.0, 600, th.ink, 1.0, 0.5);
+            ui.zone(c, act, a.what);
+            let on = self.set.stars.contains(t);
+            let (x, y) = (c.right() - 20.0, c.y + 20.0);
+            ui.d.icon(if on { Icon::Starred } else { Icon::Star }, x, y, 15.0, if on { th.busy } else { th.ink }, if on { 1.0 } else { hv * mix(0.55, 1.0, hs) });
+            ui.zone(rect(x - 14.0, y - 14.0, 28.0, 28.0), star, if on { "Remove from Favorites" } else { "Add to Favorites" });
         }
-        if let Some(e) = bad {
-            self.label(ui, area, &e, true);
-        } else if let Some((w, h, size)) = real {
-            self.label(ui, area, &format!("After   {w} × {h}   {}   {}", files::size(size), less(bytes, size)), true);
-        } else if making {
-            self.label(ui, area, "Working out the size…", true);
-        } else if self.tool == Tool::Private && let Some(f) = &self.items[k].found {
-            let s = f.words();
-            self.label(ui, area, &s, true);
+        if found.is_empty() {
+            let s = if self.stars_only { "No favorites yet. Point at a tool and press its star." } else { "No tool matches. Try “photo” or “video”." };
+            ui.d.text_at(s, all.x + all.w / 2.0, all.y + 30.0, 13.0, 400, th.ink, INK2, 0.5);
         }
+        signed(ui, &mut p, Icon::Lock, &format!("Your files stay on {HERE}."));
+        self.finish(&p);
     }
-    fn label(&self, ui: &mut Ui, r: Rect, s: &str, right: bool) {
-        let s = ui.d.short(s, r.w - 40.0, 12.0, 600).into_owned();
-        let w = ui.d.text.width(&s, 12.0, 600) + 22.0;
-        // the one on the right sits lower when both do not fit beside each other
-        let b = rect(if right { r.right() - w - 8.0 } else { r.x + 8.0 }, if right { r.bottom() - 34.0 } else { r.y + 8.0 }, w, 26.0);
-        ui.d.fill(b, BLACK, 0.66, 13.0);
-        ui.d.text(&s, b.x + 11.0, b.y + 13.0, 12.0, 600, WHITE, 1.0);
-    }
-    fn spinner(&self, ui: &mut Ui, r: Rect) {
-        let (x, y) = r.mid();
-        let a = (self.now * 1.1 % 1.0) as f32;
-        ui.d.dot(x, y, 46.0, BLACK, 0.5);
-        ui.d.arc(x, y, 14.0, 3.0, WHITE, 1.0, a, a + 0.7);
-    }
-
-    /* ───────── links ───────── */
-
-    fn draw_links(&mut self, ui: &mut Ui) {
+    fn search(&mut self, ui: &mut Ui, r: Rect, k: Key, hint: &str) {
         let th = ui.th;
-        let g = self.g.page;
-        let hue = self.tool.hue();
-        let r = rect(g.x, 76.0, g.w, 46.0);
-        // drawn last, because rows go under it
-        let (top, h) = (r.bottom() + 12.0, 58.0);
-        let mut acts = vec![];
-        for (i, l) in self.links.iter().enumerate() {
-            let y = top + i as f32 * (h + 4.0) - self.scroll[1];
-            if y > self.h || y + h < 0.0 {
-                continue;
-            }
-            // a clip that fills up while it arrives
-            let c = Tool::all().nth(1 + i % 12).map_or(hue, |t| t.hue());
-            let b = rect(g.x, y, g.w, h);
-            ui.d.fill(b, c, 0.26, 10.0);
-            let part = match &l.state { State::Done(..) => 1.0, State::Busy(p) => p.max(0.0), _ => 0.0 };
-            if part > 0.0 {
-                ui.d.clip(rect(b.x, b.y, b.w * part, b.h), 0.0, 0.0);
-                ui.d.fill(b, c, 1.0, 10.0);
-                ui.d.unclip();
-            }
-            let title = if l.title.is_empty() { l.url.trim_start_matches("https://").trim_start_matches("www.") } else { &l.title };
-            let place = l.place.map_or(String::new(), |p| format!("{} of {}   ", p.0, p.1));
-            let (line, bad) = match &l.state {
-                State::Failed(e) => (e.clone(), true),
-                State::Done(n, size) => (format!("{n}   {}", files::size(*size)), false),
-                State::Waiting => ("Waiting".into(), false),
-                State::Busy(p) => (place + &if !l.busy.is_empty() { l.busy.to_string() } else if *p >= 0.0 { format!("{:.0}%", p * 100.0) } else { "Looking at the page…".into() }, false),
-                State::Idle => ("Ready".into(), false),
-            };
-            let line = if l.note.is_empty() { line } else { format!("{line}   {}", l.note) };
-            let w = g.w - 100.0;
-            // the words change their colour where the clip has arrived
-            for (ink, from, to) in [(th.ink, b.x + b.w * part, b.right()), (deep(c), b.x, b.x + b.w * part)] {
-                ui.d.clip(rect(from, b.y, (to - from).max(0.0), b.h), 0.0, 0.0);
-                ui.d.fit(title, b.x + 16.0, b.y + 20.0, w, 13.5, 700, ink, 1.0);
-                ui.d.fit(&line, b.x + 16.0, b.y + 39.5, w, 12.0, 500, if bad { blend(REC, th.ink, 0.35) } else { ink }, 0.9);
-                ui.d.unclip();
-            }
-            let ink = if part >= 1.0 { deep(c) } else { th.ink };
-            let mut x = b.right() - 42.0;
-            if matches!(l.state, State::Busy(p) if p < 0.0) {
-                let a = (self.now * 1.1 % 1.0) as f32;
-                ui.d.arc(x + 18.0, b.y + h / 2.0, 9.0, 2.6, th.ink, 0.9, a, a + 0.7);
-            } else if !matches!(l.state, State::Busy(_) | State::Waiting) {
-                acts.push((rect(x, b.y + 11.0, 36.0, 36.0), Icon::Close, Op::Remove(l.id), ink, "Take off the list"));
-                x -= 38.0;
-                if !l.out.is_empty() {
-                    acts.push((rect(x, b.y + 11.0, 36.0, 36.0), Icon::Folder, Op::Show(l.id), ink, "Show in folder"));
-                }
-            }
-        }
-        for (r, icon, op, ink, tip) in acts {
-            let (hv, k) = ui.feel(Act::Do(op));
-            ui.d.dot(r.x + 18.0, r.y + 18.0, 32.0, ink, 0.14 * hv);
-            ui.d.icon_k(icon, r.x + 18.0, r.y + 18.0, 16.0, k, ink, mix(0.75, 1.0, hv));
-            ui.zone(r, Act::Do(op), tip);
-        }
-        self.most[1] = (top + self.links.len() as f32 * (h + 4.0) + 84.0 - self.h).max(0.0);
-        self.scroll[1] = self.scroll[1].clamp(0.0, self.most[1]);
-
-        ui.d.b(g.x - 4.0, 60.0, g.w + 8.0, r.bottom() - 56.0, th.bg, if self.scroll[1] > 0.5 { 0.9 } else { 0.0 }, 0.0);
-        let key = (0, Key::Links);
+        let key = (0, k);
         let on = self.typing == Some(key);
-        ui.d.fill(r, th.bg, 1.0, 14.0);
-        ui.d.fill(r, th.ink, if on { th.f2 } else { th.f1 }, 14.0);
-        ui.d.ring(r.x, r.y, r.w, r.h, hue, if on { 1.0 } else { 0.45 }, 14.0, 1.6);
-        ui.d.icon(Icon::Download, r.x + 23.0, r.y + 23.0, 19.0, hue, 1.0);
-        ui.zone(r, Act::Type(0, Key::Links), "");
+        ui.d.fill(r, if th.dark > 0.5 { BLACK } else { WHITE }, mix(0.5, 0.22, th.dark), r.h / 2.0);
+        ui.d.ring(r.x, r.y, r.w, r.h, if on { th.accent } else { th.ink }, if on { 1.0 } else { 0.14 }, r.h / 2.0, if on { 1.6 } else { 1.0 });
+        ui.d.icon(Icon::Find, r.x + 20.0, r.y + r.h / 2.0, 16.0, th.ink, INK2);
         let mut f = self.fields.remove(&key).unwrap_or_default();
-        ui.field(&mut f, rect(r.x + 42.0, r.y, r.w - 130.0, r.h), 14.0, 500, on, "Paste links here, as many as you like", 1.0);
+        let full = !f.text.is_empty();
+        ui.zone(r, Act::Type(0, k), "");
+        ui.field(&mut f, rect(r.x + 38.0, r.y, r.w - if full { 74.0 } else { 52.0 }, r.h), 13.0, 400, on, hint, 1.0);
         self.fields.insert(key, f);
-        self.chip(ui, rect(r.right() - 78.0, r.y + 8.0, 68.0, 30.0), "Paste", false, Act::Do(Op::Paste), r);
-
-        if self.links.is_empty() {
-            let (cx, cy) = (g.x + g.w / 2.0, (r.bottom() + self.h - 80.0) / 2.0);
-            ui.d.dot(cx, cy - 40.0, 76.0, hue, 1.0);
-            ui.d.icon(Icon::Download, cx, cy - 40.0, 38.0, deep(hue), 1.0);
-            ui.d.text_at("Videos and sound from almost any link", cx, cy + 24.0, 19.0, 700, th.ink, 1.0, 0.5);
-            for (i, s) in ["YouTube, TikTok, Facebook, Instagram, X, Pinterest, Vimeo and over a thousand more.", "For other pages, WizLab looks for the video inside them."].iter().enumerate() {
-                let s = ui.d.short(s, g.w - 20.0, 13.0, 400).into_owned();
-                ui.d.text_at(&s, cx, cy + 50.0 + i as f32 * 19.0, 13.0, 400, th.ink, INK2, 0.5);
-            }
+        if full {
+            icon_button(ui, r.right() - 19.0, r.y + r.h / 2.0, Icon::Close, 12.0, Act::Do(Op::ClearFind), 0.8, "Clear");
         }
     }
 
-    fn draw_qr(&mut self, ui: &mut Ui) {
-        let th = ui.th;
-        let g = self.g.page;
-        let s = (self.h - 76.0 - 96.0).min(g.w).clamp(120.0, 520.0);
-        let r = rect(g.x + (g.w - s) / 2.0, 76.0 + ((self.h - 76.0 - 84.0 - s) / 2.0).max(0.0), s, s);
-        self.most[1] = 0.0;
-        if let Some(t) = self.qr {
-            ui.d.soft(r.x, r.y + 10.0, s, s, BLACK, 0.3, 28.0, 40.0);
-            ui.d.fill(r, WHITE, 1.0, 28.0);
-            ui.d.photo(t.id, r.grow(-10.0), [0.0, 0.0, 1.0, 1.0], 18.0, 1.0);
-            return;
-        }
-        let hue = self.tool.hue();
-        ui.d.fill(r, hue, 0.12, 28.0);
-        ui.d.ring(r.x, r.y, r.w, r.h, hue, 0.4, 28.0, 1.5);
-        let (cx, cy) = r.mid();
-        ui.d.dot(cx, cy - 36.0, 76.0, hue, 1.0);
-        ui.d.icon(Icon::Qr, cx, cy - 36.0, 38.0, deep(hue), 1.0);
-        let text = self.qr_bad.clone().unwrap_or("One moment…".into());
-        for (i, l) in ui.wrap(&text, r.w - 40.0, 14.0, 500).iter().enumerate() {
-            ui.d.text_at(l, cx, cy + 28.0 + i as f32 * 20.0, 14.0, 500, th.ink, 0.9, 0.5);
-        }
-    }
-
-    /* ───────── history and settings ───────── */
+    /* ───────── history ───────── */
 
     fn draw_history(&mut self, ui: &mut Ui) {
         let th = ui.th;
-        let g = self.g.page;
-        if self.history.is_empty() {
-            let (cx, cy) = (g.x + g.w / 2.0, self.h / 2.0);
-            ui.d.icon(Icon::Clock, cx, cy - 34.0, 52.0, th.ink, 0.5);
-            ui.d.text_at("Nothing was made yet", cx, cy + 16.0, 19.0, 700, th.ink, 1.0, 0.5);
-            ui.d.text_at("Files that WizLab makes are listed here, on this computer only.", cx, cy + 41.0, 13.0, 400, th.ink, INK2, 0.5);
-            self.most[1] = 0.0;
-            return;
+        let mut p = self.column(980.0, 20.0);
+        heading(ui, &mut p, "History", "Everything you made, and where it went.", Icon::History, 1);
+        self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| {
+            let r = p.row(36.0);
+            let x = a.popup(ui, r.right(), r.y + 18.0, 180.0, 0, Key::Filter, &[(0, "All results"), (1, "Saved"), (2, "Needs attention")]);
+            a.search(ui, rect(r.x, r.y, x - r.x - 12.0, 36.0), Key::Hist, "Search files and tools…");
+        });
+        let q = self.fields.get(&(0, Key::Hist)).map_or(String::new(), |f| f.text.trim().to_lowercase());
+        let list: Vec<usize> = self.history.iter().enumerate().filter(|(_, e)| match self.filter { 1 => e.to.is_some(), 2 => e.to.is_none(), _ => true }).filter(|(_, e)| q.is_empty() || [e.tool.as_str(), &e.from, &e.note].iter().any(|s| s.to_lowercase().contains(&q)) || e.to.as_ref().is_some_and(|p| files::name(p).to_lowercase().contains(&q))).map(|(i, _)| i).collect();
+        let r = p.row(30.0);
+        ui.d.text(&plural(list.len(), "record"), r.x + 2.0, r.y + 15.0, 12.5, 400, th.ink, INK2);
+        if !self.history.is_empty() {
+            let x = soft_right(ui, r.right(), r.y + 15.0, None, "Clear History", Act::Do(Op::AskClearHistory), "Only the list; your files stay");
+            soft_right(ui, x, r.y + 15.0, None, "Export Report", Act::Do(Op::Report), "Save this list as a table");
         }
-        let y0 = 80.0 - self.scroll[1];
-        let w = ui.d.text.width("Save as a table", 12.5, 600) + 24.0;
-        self.chip(ui, rect(g.x, y0, w, 30.0), "Save as a table", false, Act::Do(Op::Report), g);
-        self.chip(ui, rect(g.x + w + 8.0, y0, 66.0, 30.0), "Clear", false, Act::Do(Op::AskClearHistory), g);
-        let (top, h) = (y0 + 42.0, 54.0);
-        for (i, e) in self.history.iter().enumerate() {
-            let y = top + i as f32 * (h + 3.0);
-            if y > self.h || y + h < 0.0 {
+        p.near(12.0);
+        if list.is_empty() {
+            let r = p.row(220.0);
+            let (cx, cy) = r.mid();
+            ui.d.icon(Icon::History, cx, cy - 34.0, 46.0, th.ink, INK3);
+            let none = self.history.is_empty();
+            ui.d.text_at(if none { "Nothing here yet" } else { "No record matches" }, cx, cy + 12.0, 16.0, 600, th.ink, 1.0, 0.5);
+            ui.d.text_at(if none { "Files you make are listed here, on this computer only." } else { "Try another word or another filter." }, cx, cy + 36.0, 12.5, 400, th.ink, INK2, 0.5);
+        }
+        let h = 64.0;
+        let all = p.row((list.len() as f32 * (h + 8.0) - 8.0).max(0.0));
+        for (n, i) in list.into_iter().enumerate() {
+            let c = rect(all.x, all.y + n as f32 * (h + 8.0), all.w, h);
+            if c.y > self.h || c.bottom() < 0.0 {
                 continue;
             }
-            let t = Tool::all().find(|t| e.tool.starts_with(t.name())).unwrap_or(Tool::Recipes);
-            let act = Act::Do(Op::Show(i as u32));
-            let (hv, k) = ui.feel(act);
-            let b = rect(g.x, y, g.w, h);
-            ui.d.fill(b, t.hue(), mix(0.14, 0.24, hv), 10.0);
-            ui.d.b(b.x, b.y, 5.0, h, t.hue(), 1.0, 2.5);
-            ui.d.icon_k(t.about().2, b.x + 28.0, b.y + h / 2.0, 20.0, k, blend(t.hue(), th.ink, 0.25 * (1.0 - th.dark) * 2.0), 1.0);
-            let name = e.to.as_deref().map_or(e.from.clone(), |p: &Path| files::name(p));
-            let rw = 118.0;
-            ui.d.fit(&name, b.x + 52.0, b.y + 18.5, g.w - 70.0 - rw, 13.0, 600, th.ink, 1.0);
-            let (c, a) = if e.to.is_none() { (blend(REC, th.ink, 0.2), 1.0) } else { (th.ink, INK2) };
-            ui.d.fit(&format!("{}   {}", e.tool, e.note), b.x + 52.0, b.y + 36.5, g.w - 70.0 - rw, 12.0, 400, c, a);
-            ui.d.num(&ago(e.when), b.right() - 14.0, b.y + 18.5, 12.0, 500, th.ink, INK2, 1.0);
-            if e.after > 0 {
-                ui.d.num(&if e.after < e.before { format!("{}  {}", files::size(e.after), less(e.before, e.after)) } else { files::size(e.after) }, b.right() - 14.0, b.y + 36.5, 12.0, 500, th.ink, 0.9, 1.0);
+            let e = &self.history[i];
+            pane(ui, c, 16.0);
+            let (cy, good) = (c.y + h / 2.0, e.to.is_some());
+            if good { tick(ui, c.x + 28.0, cy, 20.0, true, th.good) } else { ui.d.icon(Icon::Alert, c.x + 28.0, cy, 21.0, th.bad(), 1.0) }
+            let mut right = c.right() - 12.0;
+            icon_button(ui, right - 15.0, cy, Icon::Bin, 15.0, Act::Do(Op::Forget(i as u32)), 0.7, "Take off the list; the file stays");
+            right -= 38.0;
+            if e.path.is_some() || e.tool.starts_with(Tool::Download.name()) {
+                icon_button(ui, right - 15.0, cy, Icon::Again, 15.0, Act::Do(Op::Reopen(i as u32)), 0.8, "Open the original in the tool again");
+                right -= 38.0;
             }
-            if e.to.is_some() {
-                ui.zone(b, act, "");
+            if good {
+                right = soft_right(ui, right, cy, None, "Show", Act::Do(Op::Show(i as u32)), SHOW);
             }
+            let size = if e.after == 0 { String::new() } else if e.before > e.after { format!("{} → {}", files::size(e.before), files::size(e.after)) } else { files::size(e.after) };
+            let w = ui.d.num(&ago(e.when), right - 6.0, cy - 9.0, 11.5, 400, th.ink, INK2, 1.0).max(ui.d.num(&size, right - 6.0, cy + 9.0, 11.5, 400, th.ink, INK2, 1.0));
+            let (x, max) = (c.x + 52.0, right - w - c.x - 74.0);
+            ui.d.fit(&e.tool, x, cy - 10.0, max, 13.5, 600, th.ink, 1.0);
+            let s = e.to.as_ref().map_or(format!("{} · {}", e.from, e.note), |p| files::name(p));
+            ui.d.fit(&s, x, cy + 10.0, max, 12.0, 400, if good { th.ink } else { th.bad() }, if good { INK2 } else { 1.0 });
         }
-        self.most[1] = (top + self.scroll[1] + self.history.len() as f32 * (h + 3.0) + 24.0 - self.h).max(0.0);
-        self.scroll[1] = self.scroll[1].clamp(0.0, self.most[1]);
+        self.finish(&p);
     }
 
+    /* ───────── settings ───────── */
+
     fn draw_settings(&mut self, ui: &mut Ui) {
-        let th = ui.th;
-        let g = self.g.page;
-        let w = g.w.min(560.0);
-        let all = rect(g.x, 60.0, g.w, self.h - 60.0);
-        let mut p = Pen { x: g.x + (g.w - w) / 2.0 + 20.0, y: 92.0 - self.scroll[1], w: w - 40.0, inside: all };
-        let start = p.y;
-        // the cards are drawn a moment before what is on them, with the height they had last time
-        for (i, c) in self.cards.iter().enumerate() {
-            let _ = i;
-            ui.d.fill(rect(p.x - 20.0, c.0 - self.scroll[1], w, c.1), th.ink, mix(0.05, 0.07, th.dark), 18.0);
-        }
-        let mut cards = vec![];
-        let scroll = self.scroll[1];
-        let mut from = p.y;
-        let mut card = |p: &mut Pen| {
-            cards.push((from - 16.0 + scroll, p.y - from + 24.0));
-            p.gap(36.0);
-            from = p.y;
-        };
-        self.head(ui, &mut p, "Look");
-        self.choice(ui, &mut p, 0, Key::Look, &[(0, "Like the system"), (1, "Light"), (2, "Dark")]);
-        card(&mut p);
-
-        self.head(ui, &mut p, "New files");
-        let n = self.set.folder.display().to_string();
-        self.wide(ui, &mut p, Icon::Folder, &n, Op::Folder);
-        self.head(ui, &mut p, "Added to their names");
-        self.input(ui, &mut p, 0, Key::Suffix, "Nothing", "");
-        self.note(ui, &mut p, "WizLab always makes new files. If a name is taken, the new file gets a number.");
-        card(&mut p);
-
-        self.head(ui, &mut p, "New versions");
-        self.toggle(ui, &mut p, 0, Key::Updates, "Look for a new WizLab once a day");
-        p.gap(4.0);
-        self.wide(ui, &mut p, Icon::Again, if self.installing.is_some() { "The update is on its way…" } else { "Look now" }, Op::CheckUpdate);
-        self.note(ui, &mut p, "Only the list of versions is read from GitHub. Nothing about you or your files is sent, and nothing is installed before you agree.");
-        card(&mut p);
-
-        self.head(ui, &mut p, "Helpers");
-        for (on, name, what) in [(self.helpers.0, "ffmpeg", "videos and GIFs"), (self.helpers.1, "yt-dlp", "downloads")] {
-            let (x, y) = (p.x, p.y);
-            p.gap(28.0);
-            ui.d.dot(x + 9.0, y + 12.0, 9.0, if on { Tool::Crop.hue() } else { REC }, 1.0);
-            ui.d.text(name, x + 24.0, y + 12.0, 13.0, 600, th.ink, 1.0);
-            ui.d.text_at(if on { what } else { "not found" }, x + p.w - 2.0, y + 12.0, 13.0, 400, th.ink, INK2, 1.0);
-        }
-        p.gap(6.0);
-        if !(self.helpers.0 && self.helpers.1) && cfg!(target_os = "macos") {
-            self.note(ui, &mut p, "Install them in Terminal with: brew install ffmpeg yt-dlp");
-        }
-        self.wide(ui, &mut p, Icon::Download, "Update the downloader", Op::RenewTools);
-        self.note(ui, &mut p, "Sites change often. When downloads stop working, this usually helps.");
-        card(&mut p);
-
-        self.draw_logo(ui, rect(p.x - 6.0, p.y - 4.0, 72.0, 72.0));
-        ui.d.text("WizLab", p.x + 76.0, p.y + 20.0, 18.0, 700, th.ink, 1.0);
-        ui.d.text(&format!("Version {}, made by Adzim", env!("CARGO_PKG_VERSION")), p.x + 76.0, p.y + 42.0, 13.0, 400, th.ink, INK2);
-        p.gap(68.0);
-        card(&mut p);
-        self.cards = cards;
-        self.most[1] = (p.y - start + 92.0 - self.h).max(0.0);
-        self.scroll[1] = self.scroll[1].clamp(0.0, self.most[1]);
+        let mut p = self.column(760.0, 20.0);
+        heading(ui, &mut p, "Settings", "Make WizLab yours.", Icon::Sliders, 4);
+        self.card(ui, &mut p, 24.0, 16.0, |a, ui, p| {
+            let th = ui.th;
+            title(ui, p, "Appearance");
+            let r = p.row(112.0);
+            let w = ((r.w - 28.0) / 3.0).min(190.0);
+            let now = match a.set.look { Mode::Light => 0, Mode::Dark => 1, Mode::System => 2 };
+            for (i, (name, icon)) in [("Light", Icon::Sun), ("Dark", Icon::Moon), ("System", Icon::Desktop)].into_iter().enumerate() {
+                let c = rect(r.x + i as f32 * (w + 14.0), r.y, w, 84.0);
+                let act = Act::Do(Op::Look(i as u8));
+                let (hv, _) = ui.feel(act);
+                // a small window in that look; the system's is half of each
+                for (part, dark) in [(0.0, i == 1), (0.5, i != 0)] {
+                    let (bg, ink, pane) = if dark { (hex(0x1b1e25), WHITE, hex(0x343944)) } else { (hex(0xe4e8f1), BLACK, WHITE) };
+                    ui.d.clip(rect(c.x + c.w * part, c.y, c.w / 2.0, c.h), 0.0, 0.0);
+                    ui.d.fill(c, bg, 1.0, 14.0);
+                    ui.d.fill(rect(c.x + 8.0, c.y + 8.0, 16.0, c.h - 16.0), pane, 1.0, 6.0);
+                    ui.d.fill(rect(c.x + 30.0, c.y + 8.0, c.w - 38.0, 12.0), pane, 1.0, 6.0);
+                    ui.d.fill(rect(c.x + 30.0, c.y + 26.0, c.w - 38.0, c.h - 34.0), pane, 1.0, 8.0);
+                    ui.d.fill(rect(c.x + 40.0, c.y + 36.0, c.w - 78.0, 5.0), ink, 0.35, 2.5);
+                    ui.d.fill(rect(c.x + 40.0, c.y + 47.0, c.w * 0.3, 5.0), ink, 0.18, 2.5);
+                    ui.d.unclip();
+                }
+                let on = now == i;
+                ui.d.ring(c.x - 3.0, c.y - 3.0, c.w + 6.0, c.h + 6.0, if on { th.accent } else { th.ink }, if on { 1.0 } else { mix(0.0, 0.25, hv) }, 17.0, 2.0);
+                let tw = ui.d.text.width(name, 12.5, 500);
+                let x = c.x + (c.w - tw - 20.0) / 2.0;
+                ui.d.icon(icon, x + 7.0, c.bottom() + 20.0, 15.0, if on { th.accent } else { th.ink }, if on { 1.0 } else { 0.75 });
+                ui.d.text(name, x + 20.0, c.bottom() + 20.0, 12.5, if on { 600 } else { 500 }, th.ink, 1.0);
+                ui.zone(rect(c.x, c.y, c.w, 112.0), act, "");
+            }
+            line(ui, p);
+            title(ui, p, "Choose your accent");
+            let r = p.row(62.0);
+            for (i, (name, light, dark)) in ACCENTS.iter().enumerate() {
+                let (x, y) = (r.x + 30.0 + i as f32 * 76.0, r.y + 20.0);
+                let act = Act::Do(Op::Accent(i as u8));
+                let (hv, k) = ui.feel(act);
+                let on = a.set.accent as usize == i;
+                let c = blend(*light, *dark, th.dark);
+                ui.d.dot(x, y, (32.0 + 2.0 * hv) * k, c, 1.0);
+                if on {
+                    ui.d.ring(x - 20.0, y - 20.0, 40.0, 40.0, c, 1.0, 20.0, 2.0);
+                    ui.d.icon(Icon::Check, x, y, 16.0, th.on, 1.0);
+                }
+                ui.d.text_at(name, x, y + 33.0, 11.5, if on { 600 } else { 400 }, th.ink, if on { 1.0 } else { INK2 }, 0.5);
+                ui.zone(rect(x - 36.0, y - 20.0, 72.0, 62.0), act, "");
+            }
+            small(ui, p, "Accents become brighter in Dark mode and deeper in Light mode.");
+        });
+        self.card(ui, &mut p, 24.0, 16.0, |a, ui, p| {
+            title(ui, p, "Output Settings");
+            a.save_to(ui, p);
+            a.entry(ui, p, "Filename suffix", 0, Key::Suffix, "Nothing", "");
+            small(ui, p, "WizLab always makes new files. A number is added when an output filename already exists.");
+        });
+        self.card(ui, &mut p, 24.0, 14.0, |a, ui, p| {
+            title(ui, p, "Updates");
+            a.toggle(ui, p, 0, Key::Updates, "Look for a new WizLab once a day");
+            let r = p.row(30.0);
+            let s = if a.installing.is_some() { "The update is on its way…" } else { "Check for Updates" };
+            let w = soft_w(ui, true, s);
+            soft(ui, r.x, r.y + 15.0, w, Some(Icon::Again), s, Act::Do(Op::CheckUpdate), "");
+            small(ui, p, "Only the list of versions is read from GitHub. Nothing about you or your files is sent, and nothing is installed before you agree.");
+        });
+        self.card(ui, &mut p, 24.0, 12.0, |a, ui, p| {
+            let th = ui.th;
+            title(ui, p, "Helpers");
+            for (on, name, what) in [(a.helpers.0, "ffmpeg", "for videos and GIFs"), (a.helpers.1, "yt-dlp", "for downloads")] {
+                let r = p.row(24.0);
+                if on { tick(ui, r.x + 9.0, r.y + 12.0, 17.0, true, th.good) } else { ui.d.icon(Icon::Alert, r.x + 9.0, r.y + 12.0, 18.0, th.bad(), 1.0) }
+                let w = ui.d.text(name, r.x + 27.0, r.y + 12.0, 13.0, 600, th.ink, 1.0);
+                ui.d.text(what, r.x + 35.0 + w, r.y + 12.0, 12.5, 400, th.ink, INK2);
+                ui.d.text_at(if on { "Ready" } else { "Not found" }, r.right(), r.y + 12.0, 12.5, 500, if on { th.good } else { th.bad() }, 1.0, 1.0);
+            }
+            if !(a.helpers.0 && a.helpers.1) && cfg!(target_os = "macos") {
+                small(ui, p, "Install them in Terminal with: brew install ffmpeg yt-dlp");
+            }
+            let r = p.row(30.0);
+            let w = soft_w(ui, true, "Update the downloader");
+            soft(ui, r.x, r.y + 15.0, w, Some(Icon::DownCircle), "Update the downloader", Act::Do(Op::RenewTools), "");
+            small(ui, p, "Sites change often. When downloads stop working, this usually helps.");
+        });
+        self.card(ui, &mut p, 24.0, 0.0, |a, ui, p| {
+            let th = ui.th;
+            let r = p.row(60.0);
+            a.draw_logo(ui, rect(r.x, r.y, 60.0, 60.0));
+            ui.d.text("WizLab", r.x + 78.0, r.y + 19.0, 18.0, 700, th.ink, 1.0);
+            ui.d.text(concat!("Version ", env!("CARGO_PKG_VERSION"), " · by Adzim"), r.x + 78.0, r.y + 42.0, 12.5, 400, th.ink, INK2);
+        });
+        self.finish(&p);
     }
 }

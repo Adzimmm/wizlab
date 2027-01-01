@@ -22,10 +22,20 @@ pub fn smooth(a: f32, b: f32, v: f32) -> f32 {
 pub fn blend(a: Rgb, b: Rgb, t: f32) -> Rgb {
     [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
 }
-/// The dark ink used on top of a clip's own colour.
-pub fn deep(c: Rgb) -> Rgb {
-    [c[0] * 0.24, c[1] * 0.24, c[2] * 0.24]
+pub const fn hex(h: u32) -> Rgb {
+    [(h >> 16 & 255) as f32 / 255.0, (h >> 8 & 255) as f32 / 255.0, (h & 255) as f32 / 255.0]
 }
+
+/// The colours that can be chosen in Settings: deep on a light background, bright on a dark one.
+pub const ACCENTS: [(&str, Rgb, Rgb); 6] = [
+    ("Ocean", hex(0x0057b8), hex(0x80beff)), ("Iris", hex(0x6a00a8), hex(0xd3a1ff)), ("Rose", hex(0xb00020), hex(0xff93aa)),
+    ("Mint", hex(0x006b3c), hex(0x6fe0b1)), ("Amber", hex(0x9a4d00), hex(0xffc477)), ("Lagoon", hex(0x007c91), hex(0x6dddeb)),
+];
+/// Two colours for the tile behind a tool's icon.
+pub const TILES: [(Rgb, Rgb); 6] = [
+    (hex(0xff835d), hex(0xd83051)), (hex(0x45b8ff), hex(0x215ed7)), (hex(0xba7eff), hex(0x7439d6)),
+    (hex(0x25cbb5), hex(0x007c78)), (hex(0xffbc58), hex(0xc65b06)), (hex(0xee76a5), hex(0xa23fd1)),
+];
 
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub struct Rect {
@@ -53,13 +63,6 @@ impl Rect {
     pub fn grow(&self, d: f32) -> Rect {
         rect(self.x - d, self.y - d, self.w + 2.0 * d, self.h + 2.0 * d)
     }
-    pub fn to(&self, b: Rect, t: f32) -> Rect {
-        rect(mix(self.x, b.x, t), mix(self.y, b.y, t), mix(self.w, b.w, t), mix(self.h, b.h, t))
-    }
-    pub fn cut(&self, b: Rect) -> Rect {
-        let (x, y) = (self.x.max(b.x), self.y.max(b.y));
-        rect(x, y, (self.right().min(b.right()) - x).max(0.0), (self.bottom().min(b.bottom()) - y).max(0.0))
-    }
 }
 
 /// Every colour and strength of the interface, somewhere between light and dark.
@@ -67,7 +70,11 @@ impl Rect {
 pub struct Theme {
     pub bg: Rgb,
     pub ink: Rgb,
-    pub pill: f32,
+    /// the colour the person chose, and what is written on it
+    pub accent: Rgb,
+    pub on: Rgb,
+    pub good: Rgb,
+    pub busy: Rgb,
     pub f1: f32,
     pub f2: f32,
     pub hi: f32,
@@ -76,35 +83,44 @@ pub struct Theme {
     pub sat: f32,
     pub panel: [f32; 4],
     pub plate: [f32; 4],
-    pub clear: [f32; 4],
+    /// the glass that pages are made of
+    pub card: [f32; 4],
     pub dark: f32,
 }
 /// Secondary text.
-pub const INK2: f32 = 0.72;
+pub const INK2: f32 = 0.66;
+/// Text that only accompanies.
+pub const INK3: f32 = 0.5;
 pub const REC: Rgb = [1.0, 0.271, 0.227];
 
 impl Theme {
     /// `t` runs from 0 (light) to 1 (dark). `solid` makes the panels nearly opaque.
-    pub fn at(t: f32, solid: bool) -> Theme {
+    pub fn at(t: f32, solid: bool, accent: u8) -> Theme {
         let c = |a: u32, b: u32| {
             let f = |h: u32, s: u32| (h >> s & 255) as f32 / 255.0;
             [16, 8, 0].map(|s| mix(f(a, s), f(b, s), t))
         };
         let n = |a, b| mix(a, b, t);
         let q = |a: [f32; 4], b: [f32; 4]| std::array::from_fn(|i| mix(a[i], b[i], t));
+        let (_, deep, bright) = ACCENTS[accent as usize % ACCENTS.len()];
         let mut th = Theme {
-            bg: c(0xf5f5f7, 0x1c1c1e), ink: c(0x111113, 0xffffff),
-            pill: n(0.1, 0.18), f1: n(0.078, 0.11), f2: n(0.149, 0.2),
+            bg: c(0xf1f3f8, 0x15171c), ink: c(0x111113, 0xffffff),
+            accent: blend(deep, bright, t), on: c(0xffffff, 0x10141b), good: c(0x1f8a3f, 0x4fd873), busy: c(0xb35c00, 0xffa63d),
+            f1: n(0.078, 0.11), f2: n(0.149, 0.2),
             hi: n(0.75, 0.46), ed: n(0.34, 0.05), shade: n(0.4, 1.0), sat: n(1.25, 1.35),
             panel: q([1.0, 1.0, 1.0, 0.56], [0.15, 0.15, 0.165, 0.56]),
             plate: q([1.0, 1.0, 1.0, 0.46], [0.21, 0.21, 0.225, 0.46]),
-            clear: q([1.0, 1.0, 1.0, 0.2], [1.0, 1.0, 1.0, 0.07]),
+            card: q([1.0, 1.0, 1.0, 0.62], [0.3, 0.32, 0.37, 0.26]),
             dark: t,
         };
         if solid {
-            (th.panel[3], th.plate[3]) = (0.94, 0.94);
+            (th.panel[3], th.plate[3], th.card[3]) = (0.94, 0.94, 0.9);
         }
         th
+    }
+    /// Something went wrong; readable on both backgrounds.
+    pub fn bad(&self) -> Rgb {
+        blend(hex(0xb3261e), hex(0xff8a80), self.dark)
     }
 }
 
@@ -119,7 +135,7 @@ pub struct Kind {
 pub const PANEL: Kind = Kind { bz: 22.0, dp: 36.0, ca: 0.045, sh: [0.34, 16.0, 52.0] };
 pub const PILL: Kind = Kind { bz: 16.0, dp: 26.0, ca: 0.055, sh: [0.24, 8.0, 28.0] };
 pub const CAP: Kind = Kind { bz: 12.0, dp: 20.0, ca: 0.07, sh: [0.3, 4.0, 15.0] };
-pub const LENS: Kind = Kind { bz: 13.0, dp: 21.0, ca: 0.1, sh: [0.24, 5.0, 20.0] };
+pub const CARD: Kind = Kind { bz: 14.0, dp: 22.0, ca: 0.05, sh: [0.16, 6.0, 26.0] };
 
 /// One shape of glass. Shapes given together flow into each other.
 #[derive(Clone, Copy)]
@@ -128,11 +144,6 @@ pub struct Melt {
     pub round: f32,
     pub frost: f32,
     pub tint: [f32; 4],
-}
-impl Melt {
-    pub fn pill(r: Rect, th: &Theme) -> Melt {
-        Melt { r, round: r.h / 2.0, frost: 0.8, tint: th.plate }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -272,6 +283,36 @@ impl Draw {
     pub fn ring(&mut self, x: f32, y: f32, w: f32, h: f32, c: Rgb, a: f32, r: f32, stroke: f32) {
         self.push(x, y, w, h, c, a, [r, stroke, 0.0, 0.0], [0.0; 4]);
     }
+    /// A box that runs from one colour at its upper left to another at its lower right.
+    pub fn grad(&mut self, r: Rect, from: Rgb, to: Rgb, a: f32, round: f32) {
+        self.push(r.x, r.y, r.w, r.h, from, a, [round, 0.0, 0.0, 6.0], [to[0], to[1], to[2], 0.0]);
+    }
+    /// A broken line around a place where files can be dropped.
+    pub fn dashes(&mut self, r: Rect, c: Rgb, a: f32, round: f32, w: f32) {
+        let side = |n: f32| {
+            let count = (n / 9.0).round().max(1.0);
+            (count as usize, n / count)
+        };
+        let (n, each) = side(r.w - 2.0 * round);
+        for i in 0..n {
+            let x = r.x + round + (i as f32 + 0.22) * each;
+            self.b(x, r.y, each * 0.56, w, c, a, 0.0);
+            self.b(x, r.bottom() - w, each * 0.56, w, c, a, 0.0);
+        }
+        let (n, each) = side(r.h - 2.0 * round);
+        for i in 0..n {
+            let y = r.y + round + (i as f32 + 0.22) * each;
+            self.b(r.x, y, w, each * 0.56, c, a, 0.0);
+            self.b(r.right() - w, y, w, each * 0.56, c, a, 0.0);
+        }
+        let quarter = std::f32::consts::FRAC_PI_2;
+        for (k, (x, y)) in [(r.right() - round, r.y + round), (r.right() - round, r.bottom() - round), (r.x + round, r.bottom() - round), (r.x + round, r.y + round)].into_iter().enumerate() {
+            for i in 0..3 {
+                let t = (k as f32 + (i as f32 + 0.25) / 3.0) * quarter;
+                self.arc(x, y, round, w, c, a, t, t + quarter / 6.0);
+            }
+        }
+    }
     /// A box that melts away at its edges: a glow or a shadow.
     #[allow(clippy::too_many_arguments)]
     pub fn soft(&mut self, x: f32, y: f32, w: f32, h: f32, c: Rgb, a: f32, r: f32, soft: f32) {
@@ -287,7 +328,7 @@ impl Draw {
     pub fn arc(&mut self, x: f32, y: f32, r: f32, w: f32, c: Rgb, a: f32, from: f32, to: f32) {
         self.push(x - r, y - r, r * 2.0, r * 2.0, c, a, [0.0, w, 0.0, 3.0], [from, to, 0.0, 0.0]);
     }
-    /// A photo that fills a box; `uv` is the part of it that shows.
+    /// A photo that fills a box; `uv` is the part of it that shows: left, top, width and height.
     pub fn photo(&mut self, id: u32, r: Rect, uv: [f32; 4], round: f32, a: f32) {
         self.close();
         let n = self.inst.len();
@@ -356,15 +397,10 @@ impl Draw {
     /// An icon drawn `k` times its size without being made again: for buttons that give way when pressed.
     #[allow(clippy::too_many_arguments)]
     pub fn icon_k(&mut self, i: Icon, x: f32, y: f32, size: f32, k: f32, c: Rgb, a: f32) {
-        for half in [false, true] {
-            if half && i != Icon::Theme {
-                break;
-            }
-            let mut q = None;
-            self.text.icon(i, x, y, size, half, &mut |v| q = Some(v));
-            if let Some(q) = q {
-                self.push(x + (q.x - x) * k, y + (q.y - y) * k, q.w * k, q.h * k, c, a, [0.0, 0.0, 0.0, 1.0], q.uv);
-            }
+        let mut q = None;
+        self.text.icon(i, x, y, size, &mut |v| q = Some(v));
+        if let Some(q) = q {
+            self.push(x + (q.x - x) * k, y + (q.y - y) * k, q.w * k, q.h * k, c, a, [0.0, 0.0, 0.0, 1.0], q.uv);
         }
     }
 }

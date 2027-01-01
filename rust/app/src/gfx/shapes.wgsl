@@ -42,7 +42,12 @@ struct Out {
 @fragment fn fs(i: Out) -> @location(0) vec4f {
   let h = i.r.zw * .5;
   var a = 0.; var rgb = i.c.rgb;
-  if (i.p.w < .5) {                    // rounded box, stroke or soft shadow
+  if (i.p.w > 5.5) {                   // rounded box that runs from one colour to another
+    let r = min(i.p.x, min(h.x, h.y));
+    let b = abs(i.l) - h + r;
+    a = clamp(.5 - (length(max(b, vec2f(0.))) + min(max(b.x, b.y), 0.) - r) * v.dpr, 0., 1.);
+    rgb = mix(i.c.rgb, i.u.rgb, clamp((i.l.x / i.r.z + i.l.y / i.r.w) * .5 + .5, 0., 1.));
+  } else if (i.p.w < .5) {             // rounded box, stroke or soft shadow
     let r = min(i.p.x, min(h.x, h.y));
     let q = abs(i.l) - h + r;
     var d = length(max(q, vec2f(0.))) + min(max(q.x, q.y), 0.) - r;
@@ -79,5 +84,8 @@ struct Out {
   if (i.e.x > 0.) { a *= smoothstep(0., i.e.x, i.k.w - i.q.y); }
   if (i.e.y > 0.) { a *= smoothstep(0., i.e.y, i.q.y - i.k.y); }
   a *= i.c.a * v.alpha;
-  return vec4f(rgb * a, a);
+  // wide glows change so slowly that their steps would show as rings; a grain finer than one step hides them
+  var grain = 0.;
+  if (i.p.w < .5 && i.p.z > 60. && a > 0.) { grain = (fract(52.9829189 * fract(dot(floor(i.q * v.dpr), vec2f(.06711056, .00583715)))) - .5) / 255.; }
+  return vec4f(rgb * a + grain, a);
 }
