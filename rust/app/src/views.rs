@@ -13,8 +13,10 @@ const RAIL_MID: f32 = 43.0;
 const BAR_MID: f32 = 31.0;
 const LEFT: f32 = 86.0;
 const DOCK: f32 = 60.0;
+/// The bar with the icons at the bottom of a phone.
+const NAV: f32 = 60.0;
 
-pub const HERE: &str = if cfg!(target_os = "macos") { "this Mac" } else { "this computer" };
+pub const HERE: &str = if cfg!(target_os = "macos") { "this Mac" } else if cfg!(target_os = "android") { "this phone" } else { "this computer" };
 pub const SHOW: &str = if cfg!(target_os = "macos") { "Show in Finder" } else { "Show in folder" };
 
 const RAIL: [(Icon, &str, Op); 7] = [
@@ -56,6 +58,17 @@ impl App {
     fn layout(&mut self) {
         let (w, h) = (self.w, self.h);
         let dock = mix(h + 20.0, h - 8.0 - DOCK, self.mo.dock.v);
+        if self.phone() {
+            let (top, low) = self.edge;
+            let nav = h - low - 8.0 - NAV;
+            self.g = Geo {
+                rail: rect(8.0, nav, w - 16.0, NAV),
+                top: rect(w - 8.0 - 88.0, top + BAR_MID - 23.0, 88.0, 46.0),
+                dock: rect(8.0, mix(h + 20.0, nav - 8.0 - DOCK, self.mo.dock.v), w - 16.0, DOCK),
+                page: rect(0.0, top + 48.0, w, h - top - 48.0),
+            };
+            return;
+        }
         // the window's own buttons stand free, and the rail begins under them
         let rail = if self.lights { 38.0 } else { 8.0 };
         self.g = Geo {
@@ -68,13 +81,13 @@ impl App {
     /// A column in the middle of the page that is not wider than `max`.
     pub fn column(&mut self, max: f32, sp: f32) -> Pen {
         let g = self.g.page;
-        let pad = if g.w < 900.0 { 22.0 } else { 36.0 };
+        let pad = if self.phone() { 16.0 } else if g.w < 900.0 { 22.0 } else { 36.0 };
         let w = (g.w - 2.0 * pad).min(max);
         Pen::new(g.x + (g.w - w) / 2.0, g.y + 24.0 - self.scroll, w, sp)
     }
     /// What was drawn until `p` is the whole page; this is how far it scrolls.
     pub fn finish(&mut self, p: &Pen) {
-        let below = if self.mo.dock.to > 0.5 { DOCK + 30.0 } else { 30.0 };
+        let below = if self.mo.dock.to > 0.5 { DOCK + 30.0 } else { 30.0 } + if self.phone() { NAV + self.edge.1 } else { 0.0 };
         self.most = (p.y + self.scroll + below - self.h).max(0.0);
         if self.scroll > self.most {
             self.scroll = self.most;
@@ -112,9 +125,10 @@ impl App {
         // it melts away before it reaches the upper edge, and the lower one
         let th = ui.th;
         let a = (self.scroll / 30.0).min(1.0) * 0.9;
-        ui.d.fade(LEFT - 8.0, 0.0, self.w, 54.0, th.bg, a, 0.0, true);
-        let a = ((self.most - self.scroll) / 30.0).clamp(0.0, 1.0) * self.mo.dock.v.clamp(0.0, 1.0) * 0.9;
-        ui.d.fade(LEFT - 8.0, self.h - 80.0, self.w, 80.0, th.bg, 0.0, a, true);
+        let x = if self.phone() { 0.0 } else { LEFT - 8.0 };
+        ui.d.fade(x, 0.0, self.w, 54.0 + self.edge.0, th.bg, a, 0.0, true);
+        let a = ((self.most - self.scroll) / 30.0).clamp(0.0, 1.0) * if self.phone() { 1.0 } else { self.mo.dock.v.clamp(0.0, 1.0) } * 0.9;
+        ui.d.fade(x, self.h - 80.0 - self.edge.1, self.w, 80.0 + self.edge.1, th.bg, 0.0, a, true);
 
         // the bars, over the page
         ui.d.stage();
@@ -152,6 +166,18 @@ impl App {
         let g = self.g.rail;
         ui.d.glass(&[Melt { r: g, round: 22.0, frost: 1.0, tint: th.panel }], PANEL, &th, Look::default());
         ui.zone(g, Act::Bar, "");
+        if self.phone() {
+            let (w, cy, on) = ((g.w - 12.0) / RAIL.len() as f32, g.y + g.h / 2.0, self.mo.rail.v);
+            let x = |i: f32| g.x + 6.0 + (i + 0.5) * w;
+            ui.d.fill(rect(x(on) - 23.0, cy - 21.0, 46.0, 42.0), th.accent, 0.16, 14.0);
+            for (i, (icon, _, op)) in RAIL.into_iter().enumerate() {
+                let (_, k) = ui.feel(Act::Do(op));
+                let near = 1.0 - (on - i as f32).abs().min(1.0);
+                ui.d.icon_k(icon, x(i as f32), cy, 23.0, k, blend(th.ink, th.accent, near), mix(0.74, 1.0, near));
+                ui.zone(rect(x(i as f32) - w / 2.0, g.y, w, g.h), Act::Do(op), "");
+            }
+            return;
+        }
         let top = g.y + 12.0;
         let logo = rect(RAIL_MID - 19.0, top, 38.0, 38.0);
         self.draw_logo(ui, logo);
@@ -177,9 +203,9 @@ impl App {
         let g = self.g.top;
         ui.d.glass(&[Melt { r: g, round: g.h / 2.0, frost: 1.0, tint: th.plate }], PILL, &th, Look::default());
         ui.zone(g, Act::Bar, "");
-        let mid = g.x + g.w / 2.0;
-        icon_button(ui, mid - 18.0, BAR_MID, Icon::Folder, 17.0, Act::Do(Op::OpenFolder), 0.85, "Open the folder for new files");
-        icon_button(ui, mid + 18.0, BAR_MID, Icon::Sliders, 17.0, Act::Do(Op::Settings), 0.85, "Settings");
+        let (mid, cy) = g.mid();
+        icon_button(ui, mid - 18.0, cy, Icon::Folder, 17.0, Act::Do(Op::OpenFolder), 0.85, "Open the folder for new files");
+        icon_button(ui, mid + 18.0, cy, Icon::Sliders, 17.0, Act::Do(Op::Settings), 0.85, "Settings");
     }
     /// The way back from a tool to all of them, over its title.
     pub fn way_back(&mut self, ui: &mut Ui, p: &Pen) {
@@ -401,7 +427,7 @@ impl App {
         let mut p = self.column(1020.0, 26.0);
         let th = ui.th;
         let r = p.row(58.0);
-        ui.d.fit("What are we making today?", r.x, r.y + 16.0, r.w, 28.0, 700, th.ink, 1.0);
+        ui.d.fit("What are we making today?", r.x, r.y + 16.0, r.w, if self.phone() { 25.0 } else { 28.0 }, 700, th.ink, 1.0);
         ui.d.fit("Drop a file. Choose a tool. Get it done.", r.x, r.y + 45.0, r.w, 14.0, 400, th.ink, INK2);
         self.card(ui, &mut p, 16.0, 0.0, |a, ui, p| a.drop_area(ui, p, "Drop your files here", "Images · Videos", Icon::Inbox, "Choose files"));
 
@@ -627,7 +653,7 @@ impl App {
             title(ui, p, "Choose your accent");
             let r = p.row(62.0);
             for (i, (name, light, dark)) in ACCENTS.iter().enumerate() {
-                let (x, y) = (r.x + 30.0 + i as f32 * 76.0, r.y + 20.0);
+                let (x, y) = (r.x + 30.0 + i as f32 * ((r.w - 54.0) / 5.0).min(76.0), r.y + 20.0);
                 let act = Act::Do(Op::Accent(i as u8));
                 let (hv, k) = ui.feel(act);
                 let on = a.set.accent as usize == i;
@@ -638,7 +664,7 @@ impl App {
                     ui.d.icon(Icon::Check, x, y, 16.0, th.on, 1.0);
                 }
                 ui.d.text_at(name, x, y + 33.0, 11.5, if on { 600 } else { 400 }, th.ink, if on { 1.0 } else { INK2 }, 0.5);
-                ui.zone(rect(x - 36.0, y - 20.0, 72.0, 62.0), act, "");
+                ui.zone(rect(x - 24.0, y - 20.0, 48.0, 62.0), act, "");
             }
             small(ui, p, "Accents become brighter in Dark mode and deeper in Light mode.");
         });

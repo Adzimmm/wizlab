@@ -80,7 +80,7 @@ impl App {
         soft_right(ui, r.right(), r.y + 15.0, None, "Clear", Act::Do(Op::Clear), "");
         p.near(10.0);
 
-        let cols = ((p.w + 10.0) / 142.0).floor().max(1.0);
+        let cols = ((p.w + 10.0) / 142.0).floor().max(2.0);
         let w = (p.w + 10.0) / cols - 10.0;
         let (ph, h) = (w * 0.68, w * 0.68 + 40.0);
         let all = self.more & 1 == 1;
@@ -382,8 +382,9 @@ impl App {
         let th = ui.th;
         let t = Tool::Split;
         let all = self.column(1400.0, 0.0);
-        let right = 284.0;
-        let mut p = Pen::new(all.x, all.y, all.w - right - 20.0, 18.0);
+        let narrow = self.phone();
+        let right = if narrow { all.w } else { 284.0 };
+        let mut p = Pen::new(all.x, all.y, if narrow { all.w } else { all.w - right - 20.0 }, 18.0);
         let chosen = self.big.as_ref().and_then(|b| self.items.iter().find(|i| i.id == b.id && !i.video)).map(|i| (i.id, files::name(&i.path), i.w, i.h, i.tex));
         self.way_back(ui, &p);
         let r = p.row(46.0);
@@ -391,7 +392,7 @@ impl App {
         ui.d.fit(t.name(), r.x, r.y + 12.0, x - r.x, 24.0, 600, th.ink, 1.0);
         ui.d.fit(chosen.as_ref().map_or(t.about().sub, |c| &c.1), r.x, r.y + 36.0, x - r.x, 12.5, 400, th.ink, INK2);
         self.pills(ui, &mut p);
-        let pic = p.row((self.h - p.y - self.scroll - 18.0 - 52.0).max(300.0));
+        let pic = p.row(if narrow { 320.0 } else { (self.h - p.y - self.scroll - 18.0 - 52.0).max(300.0) });
         pane(ui, pic, 18.0);
         let plan = chosen.as_ref().map(|c| (c.2, crate::work::slices(&self.set).plan(c.2.max(1))));
         if let Some((id, _, w, _, tex)) = &chosen {
@@ -436,11 +437,11 @@ impl App {
             }
             ui.zone(pic, Act::Do(Op::Add), "");
             ui.d.icon(Icon::Split, cx, cy - 74.0, 56.0, th.accent, 1.0);
-            ui.d.text_at("Drop your carousel image here", cx, cy - 18.0, 16.0, 600, th.ink, 1.0, 0.5);
+            ui.d.text_at(if narrow { "Choose your carousel image" } else { "Drop your carousel image here" }, cx, cy - 18.0, 16.0, 600, th.ink, 1.0, 0.5);
             ui.d.text_at("PNG, JPEG, WebP, HEIC or TIFF", cx, cy + 6.0, 12.5, 400, th.ink, INK2, 0.5);
             let w = main_w(ui, "Choose Image");
             main_button(ui, rect(cx - w / 2.0, cy + 28.0, w, 38.0), Icon::Photo, "Choose Image", Act::Do(Op::Add), true, "");
-            ui.d.text_at(if cfg!(target_os = "macos") { "or paste with ⌘V" } else { "or paste with Ctrl+V" }, cx, cy + 86.0, 11.5, 400, th.ink, INK3, 0.5);
+            ui.d.text_at(if narrow { "" } else if cfg!(target_os = "macos") { "or paste with ⌘V" } else { "or paste with Ctrl+V" }, cx, cy + 86.0, 11.5, 400, th.ink, INK3, 0.5);
         }
         p.near(12.0);
         let r = p.row(16.0);
@@ -448,7 +449,7 @@ impl App {
             ui.d.text(&format!("{} × {} px   ·   {}", c.2, c.3, plural(at.len(), "slide")), r.x + 2.0, r.y + 8.0, 11.5, 400, th.ink, INK2);
         }
 
-        let mut q = Pen::new(all.x + all.w - right, all.y, right, 18.0);
+        let mut q = Pen::new(all.x + all.w - right, if narrow { p.y + 18.0 } else { all.y }, right, 18.0);
         self.card(ui, &mut q, 22.0, 16.0, |a, ui, p| {
             title(ui, p, "Slice settings");
             a.pick_row(ui, p, "Split by", 0, Key::SplitBy, &[(0, "Slide count"), (1, "Target width")]);
@@ -550,10 +551,12 @@ impl App {
             } else {
                 [(Icon::Scissors, "Keep the best part", "Trim the beginning and the end."), (Icon::Sliders, "Fit under a size", "16 MB suits WhatsApp. Other limits work too."), (Icon::PlayBox, "Plays everywhere", "The result is an MP4 for phones and computers.")]
             };
-            let r = p.row(112.0);
-            let w = (r.w - 36.0) / 3.0;
+            let one = p.w < 640.0;
+            let r = p.row(if one { 360.0 } else { 112.0 });
+            let w = if one { r.w } else { (r.w - 36.0) / 3.0 };
             for (i, (icon, a, b)) in three.into_iter().enumerate() {
-                let c = rect(r.x + i as f32 * (w + 18.0), r.y, w, r.h);
+                let i = i as f32;
+                let c = if one { rect(r.x, r.y + i * 124.0, w, 112.0) } else { rect(r.x + i * (w + 18.0), r.y, w, r.h) };
                 pane(ui, c, 18.0);
                 let th = ui.th;
                 ui.d.icon(icon, c.x + 31.0, c.y + 29.0, 20.0, th.accent, 1.0);
@@ -564,9 +567,9 @@ impl App {
             }
         } else {
             let side = 292.0;
-            let mut q = Pen::new(p.x, p.row(0.0).y, p.w - side - 20.0, 20.0);
-            let mut s = Pen::new(p.x + p.w - side, q.y, side, 20.0);
+            let (mut q, mut s) = sides(&mut p, side);
             self.card(ui, &mut q, 22.0, 16.0, |a, ui, p| a.clip_view(ui, p, gif));
+            under(&mut s, &q);
             self.card(ui, &mut s, 22.0, 16.0, |a, ui, p| a.clip_settings(ui, p, gif));
             p.y = q.y.max(s.y);
             if !gif || self.shown().count() > 1 {
@@ -728,6 +731,9 @@ impl App {
         let mut x = r.x;
         for (i, (icon, s)) in [(Icon::PlayBox, "YouTube"), (Icon::Note, "TikTok"), (Icon::People, "Facebook"), (Icon::Photo, "Instagram"), (Icon::At, "Threads"), (Icon::Close, "Twitter"), (Icon::Pin, "Pinterest"), (Icon::Link, "and 1,000 more")].into_iter().enumerate() {
             let th = ui.th;
+            if x + 32.0 + ui.d.text.width(s, 11.5, 500) > r.right() {
+                break;
+            }
             if i > 0 {
                 ui.d.text("·", x, r.y + 9.0, 12.0, 400, th.ink, INK3);
                 x += 11.0;
@@ -759,10 +765,16 @@ impl App {
             line(ui, p);
             title(ui, p, "Choose your format");
             p.near(14.0);
-            let r = p.row(76.0);
-            let w = (r.w - 14.0) / 2.0;
-            a.format_card(ui, rect(r.x, r.y, w, r.h), false);
-            a.format_card(ui, rect(r.x + w + 14.0, r.y, w, r.h), true);
+            if p.slim() {
+                let r = p.row(164.0);
+                a.format_card(ui, rect(r.x, r.y, r.w, 76.0), false);
+                a.format_card(ui, rect(r.x, r.y + 88.0, r.w, 76.0), true);
+            } else {
+                let r = p.row(76.0);
+                let w = (r.w - 14.0) / 2.0;
+                a.format_card(ui, rect(r.x, r.y, w, r.h), false);
+                a.format_card(ui, rect(r.x + w + 14.0, r.y, w, r.h), true);
+            }
             if !a.set.how.kind.sound() {
                 a.pick_row(ui, p, "Best picture up to", 0, Key::Lines, &[(0, "The best there is"), (1, "4K"), (2, "1440p"), (3, "1080p"), (4, "720p"), (5, "480p")]);
                 p.near(12.0);
@@ -885,8 +897,7 @@ impl App {
         self.way_back(ui, &p);
         heading(ui, &mut p, about.name, about.sub);
         let side = 330.0;
-        let mut q = Pen::new(p.x, p.row(0.0).y, p.w - side - 20.0, 20.0);
-        let mut s = Pen::new(p.x + p.w - side, q.y, side, 20.0);
+        let (mut q, mut s) = sides(&mut p, side);
         self.card(ui, &mut q, 22.0, 14.0, |a, ui, p| {
             let th = ui.th;
             let side = (a.h - 54.0 - 300.0).clamp(240.0, 440.0).min(p.w);
@@ -908,6 +919,7 @@ impl App {
             }
             small(ui, p, "Every code is read back before it is shown, so what you see can be scanned. It is saved as a PNG of 1200 px.");
         });
+        under(&mut s, &q);
         self.card(ui, &mut s, 22.0, 16.0, |a, ui, p| a.qr_settings(ui, p));
         p.y = q.y.max(s.y);
         signed(ui, &mut p, Icon::Lock, &format!("Made on {HERE}. What you type is never sent anywhere."));

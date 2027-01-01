@@ -338,6 +338,11 @@ pub struct App {
     pub h: f32,
     /// the window's own buttons lie on the glass
     pub lights: bool,
+    /// what the system keeps for itself at the top and the bottom of a phone's screen
+    pub edge: (f32, f32),
+    finger: Option<Finger>,
+    /// how fast the page goes on after a finger has left it
+    fling: f32,
     pub sys_dark: bool,
     pub sys_solid: bool,
     pub now: f64,
@@ -413,6 +418,14 @@ pub struct App {
     awake: bool,
 }
 
+/// A finger on the screen, from where it came down.
+struct Finger {
+    from: (f32, f32),
+    last: (f32, f32, f64),
+    /// it moves the page, and no longer presses what lies under it
+    moves: bool,
+}
+
 /// The flask for dark and for light: only its outline and cap differ.
 fn flasks() -> Option<[DynamicImage; 2]> {
     let s = include_str!("../assets/flask.svg");
@@ -440,7 +453,7 @@ impl App {
         let soft = |v| Spring::new(v, 170.0, 1.0);
         let mut a = App {
             ui: Some(Box::new(Ui::new(dpr, bundled))),
-            w: 1200.0, h: 780.0, lights: false, sys_dark: false, sys_solid: false, now: 0.0, need: 3,
+            w: 1200.0, h: 780.0, lights: false, edge: (0.0, 0.0), finger: None, fling: 0.0, sys_dark: false, sys_solid: false, now: 0.0, need: 3,
             mo: Motion { dock: s(0.0), rail: s(0.0), dark: soft(0.0), toast: s(0.0), sheet: s(0.0), page: soft(1.0), menu: soft(0.0), drop: soft(0.0), glow: soft(0.0) },
             g: Geo::default(), mods: Mods::default(), wants: vec![],
             view: View::Home, tool: Tool::Convert, items: vec![], links: vec![], big: None, batch: None, over: None, history: store::history(), history_saved: true,
@@ -520,6 +533,7 @@ impl App {
             self.hear(n);
             self.poke();
         }
+        self.glide(dt);
         self.follow();
         self.show_one();
         self.mo.dock.to = self.has_dock() as u8 as f32;
@@ -2088,6 +2102,73 @@ impl App {
             _ => {}
         }
         self.follow();
+    }
+    /// A screen so narrow that everything stands under each other, and the icons are at the bottom.
+    pub fn phone(&self) -> bool {
+        self.w < 700.0
+    }
+    pub fn touch_down(&mut self, x: f32, y: f32) {
+        self.fling = 0.0;
+        self.point(x, y);
+        self.finger = Some(Finger { from: (x, y), last: (x, y, self.now), moves: false });
+        // these are moved in every direction, so the page stays
+        if matches!(self.act_at(x, y), Some(Act::Wheel | Act::Picture | Act::TrimFrom | Act::TrimTo)) {
+            self.press();
+        }
+    }
+    pub fn touch_move(&mut self, x: f32, y: f32) {
+        let Some(mut f) = self.finger.take() else { return };
+        if self.pressed.is_some() {
+            self.point(x, y);
+        } else {
+            let (dx, dy) = (x - f.from.0, y - f.from.1);
+            if !f.moves && dx.abs().max(dy.abs()) > 9.0 {
+                if dx.abs() > dy.abs() && matches!(self.act_at(f.from.0, f.from.1), Some(Act::Slide(..) | Act::TrimAll)) {
+                    self.point(f.from.0, f.from.1);
+                    self.press();
+                    self.point(x, y);
+                } else {
+                    f.moves = true;
+                }
+            }
+            if f.moves {
+                let dy = f.last.1 - y;
+                self.wheel(0.0, dy);
+                let v = dy / ((self.now - f.last.2) as f32).max(0.004);
+                self.fling = self.fling * 0.4 + v * 0.6;
+            }
+        }
+        f.last = (x, y, self.now);
+        self.finger = Some(f);
+    }
+    pub fn touch_up(&mut self, x: f32, y: f32) {
+        let Some(f) = self.finger.take() else { return };
+        if self.pressed.is_some() {
+            self.point(x, y);
+            self.release();
+        } else if !f.moves {
+            self.point(x, y);
+            self.press();
+            self.release();
+        }
+        if !f.moves || self.now - f.last.2 > 0.08 || self.fling.abs() < 60.0 {
+            self.fling = 0.0;
+        }
+        self.leave(); // nothing rests on a screen of glass
+    }
+    /// The system took the finger for itself.
+    pub fn touch_lost(&mut self) {
+        (self.finger, self.fling) = (None, 0.0);
+        self.let_go();
+        self.leave();
+    }
+    fn glide(&mut self, dt: f32) {
+        if self.fling != 0.0 && self.finger.is_none() {
+            let to = (self.scroll + self.fling * dt).clamp(0.0, self.most);
+            self.fling = if to == self.scroll || self.fling.abs() < 20.0 { 0.0 } else { self.fling * (-3.0 * dt).exp() };
+            self.scroll = to;
+            self.poke();
+        }
     }
     pub fn let_go(&mut self) {
         self.pressed = None;

@@ -38,6 +38,21 @@ impl Pen {
     }
 }
 
+/// Two columns, the second `side` wide; where that is too narrow, one under the other.
+pub fn sides(p: &mut Pen, side: f32) -> (Pen, Pen) {
+    let y = p.row(0.0).y;
+    if p.w < 640.0 {
+        return (Pen::new(p.x, y, p.w, 20.0), Pen::new(p.x, y, p.w, 20.0));
+    }
+    (Pen::new(p.x, y, p.w - side - 20.0, 20.0), Pen::new(p.x + p.w - side, y, side, 20.0))
+}
+/// The second column begins under the first, if there is no room beside it.
+pub fn under(s: &mut Pen, q: &Pen) {
+    if s.x == q.x {
+        *s = Pen::new(q.x, q.y + 20.0, q.w, 20.0);
+    }
+}
+
 pub type Names<'a> = &'a [(usize, &'a str)];
 
 /* ───────── without anything to choose ───────── */
@@ -113,8 +128,9 @@ pub fn steps(ui: &mut Ui, p: &mut Pen, now: usize, names: [&str; 3]) {
     let mut x = r.x;
     for (i, s) in names.iter().enumerate() {
         if i > 0 {
-            ui.d.b(x, r.y + 11.5, 32.0, 1.0, th.ink, 0.14, 0.0);
-            x += 46.0;
+            let w = if p.w < 480.0 { 12.0 } else { 32.0 };
+            ui.d.b(x, r.y + 11.5, w, 1.0, th.ink, 0.14, 0.0);
+            x += w + 14.0;
         }
         let on = i <= now;
         let (c, a) = if on { (th.accent, 1.0) } else { (th.ink, INK2) };
@@ -123,6 +139,10 @@ pub fn steps(ui: &mut Ui, p: &mut Pen, now: usize, names: [&str; 3]) {
             ui.d.icon(Icon::Check, x + 12.0, r.y + 12.0, 13.0, c, 1.0);
         } else {
             ui.d.num(&(i + 1).to_string(), x + 12.0, r.y + 12.0, 10.5, 700, c, a, 0.5);
+        }
+        if p.w < 480.0 && i != now {
+            x += 38.0; // only the step that is next has its name
+            continue;
         }
         x += 32.0 + ui.d.text(s, x + 32.0, r.y + 12.0, 11.5, if i == now { 600 } else { 400 }, th.ink, if i == now { 1.0 } else { INK2 }) + 14.0;
     }
@@ -409,6 +429,19 @@ impl App {
     /// Where files are dropped, or chosen after a click.
     pub fn drop_area(&mut self, ui: &mut Ui, p: &mut Pen, name: &str, detail: &str, icon: Icon, button: &str) {
         let th = ui.th;
+        if self.phone() {
+            let r = p.row(92.0);
+            let act = Act::Do(Op::Add);
+            let (_, k) = ui.feel(act);
+            let (c, cy) = (th.accent, r.y + 46.0);
+            ui.d.fill(r, c, 0.07, 18.0);
+            ui.d.dashes(r, c, 0.42, 18.0, 1.2);
+            ui.d.fill(rect(r.x + 16.0, cy - 27.0, 54.0, 54.0), c, 0.14, 15.0);
+            ui.d.icon_k(icon, r.x + 43.0, cy, 27.0, k, c, 1.0);
+            ui.d.fit(button, r.x + 86.0, cy - 10.0, r.w - 128.0, 15.0, 600, c, 1.0);
+            ui.d.fit(detail, r.x + 86.0, cy + 12.0, r.w - 100.0, 12.0, 400, th.ink, INK2);
+            return ui.zone(r, act, "");
+        }
         let r = p.row(112.0);
         let act = Act::Do(Op::Add);
         let (hv, k) = ui.feel(act);

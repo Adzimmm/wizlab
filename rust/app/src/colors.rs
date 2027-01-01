@@ -533,14 +533,14 @@ impl App {
 
     fn color_page(&mut self, ui: &mut Ui, p: &mut Pen) {
         let side = 318.0;
-        let mut q = Pen::new(p.x, p.row(0.0).y, p.w - side - 20.0, 20.0);
-        let mut s = Pen::new(p.x + p.w - side, q.y, side, 20.0);
+        let (mut q, mut s) = sides(p, side);
         self.card(ui, &mut q, 18.0, 16.0, |a, ui, p| {
             a.hero(ui, p, 138.0);
             let r = p.row(36.0);
             a.color_field(ui, r, 0);
             a.codes(ui, p);
         });
+        under(&mut s, &q);
         self.card(ui, &mut s, 22.0, 15.0, |a, ui, p| a.adjust_card(ui, p));
         self.card(ui, &mut q, 22.0, 14.0, |a, ui, p| {
             let r = p.row(24.0);
@@ -818,8 +818,7 @@ impl App {
             return signed(ui, p, Icon::Lock, &format!("Your image stays on {HERE}. You get a palette of its main colors, and can press anywhere on it to pick one."));
         };
         let side = 300.0;
-        let mut q = Pen::new(p.x, p.row(0.0).y, p.w - side - 20.0, 20.0);
-        let mut s = Pen::new(p.x + p.w - side, q.y, side, 20.0);
+        let (mut q, mut s) = sides(p, side);
         let now = self.color_at(0);
         self.card(ui, &mut q, 16.0, 14.0, |a, ui, p| {
             let th = ui.th;
@@ -839,6 +838,7 @@ impl App {
             ui.d.fit(&name, r.x, r.y + 15.0, x - r.x - 8.0, 13.0, 500, th.ink, 1.0);
             small(ui, p, bad.as_deref().unwrap_or("Press or drag on the image to pick a color."));
         });
+        under(&mut s, &q);
         self.card(ui, &mut s, 20.0, 12.0, |_, ui, p| {
             let th = ui.th;
             title(ui, p, "Palette");
@@ -994,8 +994,7 @@ impl App {
     }
     fn export_page(&mut self, ui: &mut Ui, p: &mut Pen) {
         let side = 318.0;
-        let mut q = Pen::new(p.x, p.row(0.0).y, p.w - side - 20.0, 20.0);
-        let mut s = Pen::new(p.x + p.w - side, q.y, side, 20.0);
+        let (mut q, mut s) = sides(p, side);
         let text = self.export_text();
         self.card(ui, &mut q, 22.0, 12.0, |_, ui, p| {
             let th = ui.th;
@@ -1019,6 +1018,7 @@ impl App {
                 }
             }
         });
+        under(&mut s, &q);
         self.card(ui, &mut s, 22.0, 14.0, |a, ui, p| {
             title(ui, p, "What to export");
             a.segment_row(ui, p, "", 0, Key::ColorFrom, &[(0, "Color"), (1, "Contrast"), (2, "Image")]);

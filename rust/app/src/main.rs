@@ -27,7 +27,7 @@ use store::Settings;
 use ui::Cursor;
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
-use winit::event::{ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, Ime, TouchPhase, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy};
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
 use winit::window::{CursorIcon, Fullscreen, Theme, Window, WindowId};
@@ -475,6 +475,16 @@ impl Live {
             }
             WindowEvent::CursorMoved { position: p, .. } => self.app.point((p.x / d) as f32, (p.y / d) as f32),
             WindowEvent::CursorLeft { .. } => self.app.leave(),
+            // one finger is enough for everything here
+            WindowEvent::Touch(t) if t.id == 0 => {
+                let (x, y) = ((t.location.x / d) as f32, (t.location.y / d) as f32);
+                match t.phase {
+                    TouchPhase::Started => self.app.touch_down(x, y),
+                    TouchPhase::Moved => self.app.touch_move(x, y),
+                    TouchPhase::Ended => self.app.touch_up(x, y),
+                    TouchPhase::Cancelled => self.app.touch_lost(),
+                }
+            }
             WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
                 if state == ElementState::Pressed { self.app.press() } else { self.app.release() }
             }

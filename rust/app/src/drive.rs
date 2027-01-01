@@ -141,6 +141,21 @@ pub fn run(path: &str) {
                 }
                 r.app.release();
             }
+            "edge" => r.app.edge = (n[0], n[1]),
+            "swipe" => {
+                r.app.touch_down(n[0], n[1]);
+                for i in 1..=8 {
+                    let t = i as f32 / 8.0;
+                    r.frame();
+                    r.app.touch_move(n[0] + (n[2] - n[0]) * t, n[1] + (n[3] - n[1]) * t);
+                }
+                r.app.touch_up(n[2], n[3]);
+            }
+            "tap" => {
+                r.app.touch_down(n[0], n[1]);
+                r.frame();
+                r.app.touch_up(n[0], n[1]);
+            }
             "wheel" => r.app.wheel(0.0, n[0]),
             "key" => {
                 let (m, k) = rest.rsplit_once('+').unwrap_or(("", rest));
